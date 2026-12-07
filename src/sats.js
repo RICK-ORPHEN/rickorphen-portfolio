@@ -1,5 +1,5 @@
 // 軌道を回る物体。仕事ごとに、その仕事だと分かる形を一つずつ持たせる。
-// 作りは彫金の小物: 磨いた金属の枠に、赤・青・黒の七宝と象牙色の面。角はすべて丸める。
+// 作りは彫金の小物: 磨いた銀と梨地の銀が主役。黒の七宝と象牙色の面を添え、赤は一つの物体に一か所だけ。角はすべて丸める。
 // どれも半径 1 くらいに収めて作り、大きさと向きは scene.js が決める。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -73,7 +73,7 @@ const BUILD = {
   // 企画書: ずれて重なった紙と、留め具
   studio(m) {
     const a = rbox(m.ink, 1.5, 1.05, 0.045, 0.02, -0.1, -0.1, -0.15);
-    const b = rbox(m.cobalt, 1.5, 1.05, 0.045, 0.02, 0, 0, 0);
+    const b = rbox(m.satin, 1.5, 1.05, 0.045, 0.02, 0, 0, 0);
     const c = group(
       rbox(m.paper, 1.5, 1.05, 0.045, 0.02),
       rbox(m.red, 0.62, 0.13, 0.02, 0.008, -0.3, 0.3, 0.03),
@@ -153,22 +153,22 @@ const BUILD = {
     }
     return g;
   },
-  // ボディコーチ: 赤い板のダンベル
+  // ボディコーチ: 黒い板のダンベル、両端に赤い玉
   body(m) {
     const g = group(cyl(m.chrome, 0.07, 0.07, 1.86, 20));
     for (const s of [-1, 1]) {
-      const plate = lathe(m.red, [[0.07, -0.1], [0.44, -0.1], [0.5, -0.04], [0.5, 0.04], [0.44, 0.1], [0.07, 0.1]]);
+      const plate = lathe(m.ink, [[0.07, -0.1], [0.44, -0.1], [0.5, -0.04], [0.5, 0.04], [0.44, 0.1], [0.07, 0.1]]);
       plate.position.y = s * 0.52;
-      const small = lathe(m.ink, [[0.07, -0.07], [0.3, -0.07], [0.35, -0.02], [0.35, 0.02], [0.3, 0.07], [0.07, 0.07]]);
+      const small = lathe(m.satin, [[0.07, -0.07], [0.3, -0.07], [0.35, -0.02], [0.35, 0.02], [0.3, 0.07], [0.07, 0.07]]);
       small.position.y = s * 0.7;
-      g.add(plate, small, cyl(m.chrome, 0.13, 0.13, 0.1, 24, 0, s * 0.37, 0), ball(m.chrome, 0.09, 0, s * 0.93, 0));
+      g.add(plate, small, cyl(m.chrome, 0.13, 0.13, 0.1, 24, 0, s * 0.37, 0), ball(m.red, 0.1, 0, s * 0.93, 0));
     }
     g.rotation.z = HALF;
     return group(g);
   },
-  // ジブンゴト: 自分の手で書く鉛筆
+  // ジブンゴト: 自分の手で書く、銀の鉛筆
   jibungoto(m) {
-    const bodyMat = (m.cobalt.userData.hex ||= Object.assign(m.cobalt.clone(), { flatShading: true }));
+    const bodyMat = (m.satin.userData.hex ||= Object.assign(m.satin.clone(), { flatShading: true }));
     const g = group(
       cyl(bodyMat, 0.2, 0.2, 1.15, 6, 0, 0.03, 0),
       cyl(m.chrome, 0.212, 0.212, 0.17, 24, 0, 0.69, 0),

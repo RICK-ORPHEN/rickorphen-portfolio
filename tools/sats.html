@@ -27,7 +27,8 @@
       red: new THREE.MeshPhysicalMaterial({ color: '#f0231c', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
       cobalt: new THREE.MeshPhysicalMaterial({ color: '#1b2ce0', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
       chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 1 }),
-      paper: new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.7 }),
+      paper: new THREE.MeshPhysicalMaterial({ color: 0xf4f4ef, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+      satin: new THREE.MeshStandardMaterial({ color: 0xd9dcdf, roughness: 0.32, metalness: 1 }),
     };
     const yaw = Number(new URLSearchParams(location.search).get('yaw') ?? 0.55);
     ids.forEach((id, i) => {

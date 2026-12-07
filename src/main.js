@@ -301,7 +301,7 @@ function openSheet(i, ev) {
     sheet.style.setProperty('--oy', `${ev.clientY}px`);
   }
   fill(i);
-  if (!sheet.open) { sheet.showModal(); sound.open(); }
+  if (!sheet.open) { sheet.showModal(); sound.page(); }
   thumb.classList.remove('on');
 }
 // cases: one video plays at a time; clip buttons swap the source
@@ -321,6 +321,7 @@ $('#sheet-close').addEventListener('click', () => sheet.close());
 $('#sheet-prev').addEventListener('click', () => fill(current - 1));
 $('#sheet-next').addEventListener('click', () => fill(current + 1));
 sheet.addEventListener('close', () => {
+  sound.pageBack();
   stopVideos();
   history.replaceState(null, '', location.pathname);
   $(`.row[data-id="${works[current].id}"]`)?.focus({ preventScroll: true });
@@ -337,6 +338,7 @@ $$('.row').forEach((row) => {
   const i = works.findIndex((w) => w.id === row.dataset.id);
   const w = works[i];
   const on = () => {
+    if (rowHi !== w.id) sound.hover();
     rowHi = w.id;
     scene?.highlight(w.id);
     if (fine && w.shot) {
@@ -379,6 +381,18 @@ function flip() {
 }
 $('#hint-flip').addEventListener('click', flip);
 
+/* ---------- paper under the fingers: choosing a link turns a page, a button is a tap on the sheet ---------- */
+addEventListener(
+  'click',
+  (e) => {
+    const t = e.target instanceof Element && e.target.closest('a, button');
+    if (!t || t.matches('.row, #hint-sound, #hint-flip, #sheet-close')) return; // these make their own sound
+    if (t.matches('a, #sheet-prev, #sheet-next')) sound.page(t.matches('a[href^="#"], button') ? 1 : 0.8);
+    else sound.tap();
+  },
+  true
+);
+
 /* ---------- hints: one tap shows each trick ---------- */
 const easeIO = (a) => 0.5 - Math.cos(Math.PI * a) / 2;
 $('#hint-dial').addEventListener('click', () => {
@@ -419,7 +433,7 @@ addEventListener('pointermove', (e) => {
     if (s !== hoverSat) {
       hoverSat = s;
       if (!rowHi) scene.highlight(s);
-      if (s) sound.blip();
+      if (s) sound.hover();
     }
     root.style.cursor = free && (s || scene.hitEye(e.clientX, e.clientY)) ? 'pointer' : '';
   }
@@ -488,12 +502,18 @@ function drawBars(t) {
 const pilot = createPilot();
 const ptr = { x: 0, y: 0, px: -999, py: -999, speed: 0 };
 let jolt = false;
+let lastFlinch = 0;
 addEventListener('pointermove', (e) => {
   ptr.x = (e.clientX / innerWidth) * 2 - 1;
   ptr.y = -(e.clientY / innerHeight) * 2 + 1;
   ptr.speed = ptr.speed * 0.6 + Math.hypot(e.clientX - ptr.px, e.clientY - ptr.py) * 0.4;
   ptr.px = e.clientX;
   ptr.py = e.clientY;
+  // something rushing at an eye makes it blink
+  if (fine && scene && ptr.speed > 70 && performance.now() - lastFlinch > 1400 && scene.hitEye(e.clientX, e.clientY)) {
+    lastFlinch = performance.now();
+    scene.blink();
+  }
 });
 dial.addEventListener('input', () => (jolt = true));
 
@@ -570,6 +590,28 @@ function readingRow() {
   if (!hoverSat) scene?.highlight(pick ? pick.dataset.id : null); // its object swells in orbit
 }
 
+/* scrolling: the eye glances the way the page is going, the paper rustles, and a new section turns a page */
+let lastSY = scrollY;
+let scrollAcc = 0;
+let lastSec = -1;
+function scrollFeel() {
+  const dy = scrollY - lastSY;
+  lastSY = scrollY;
+  if (dy) {
+    scene?.addScroll(dy / innerHeight);
+    scrollAcc += Math.abs(dy);
+    if (scrollAcc > 340) {
+      sound.rustle(Math.min(1, Math.abs(dy) / 70));
+      scrollAcc = 0;
+    }
+  }
+  const sec = Math.round(zone);
+  if (sec !== lastSec) {
+    if (lastSec >= 0) sound.page(0.55);
+    lastSec = sec;
+  }
+}
+
 const progEl = $('.prog');
 const navLinks = { 1: $('.bar nav a[href="#works"]'), 2: $('.bar nav a[href="#about"]'), 3: $('.bar nav a[href="#career"]'), 4: $('.bar nav a[href="#contact"]') };
 let navOn = 0;
@@ -593,6 +635,7 @@ function wayfinding() {
 function loop(now) {
   zone = zoneNow();
   wayfinding();
+  scrollFeel();
   if (tick % 4 === 0) readingRow();
   scene?.setZone(zone);
   scene?.setStage(stageNow());
