@@ -53,7 +53,8 @@ const CANCEL = Symbol('cancel');
 const SKIP = Symbol('skip');
 const lerp = (a, b, t) => a + (b - a) * t;
 
-export function createScribbler(dialog, { reduced = false } = {}) {
+// The résumé lives in the page itself now, so reading position comes from the window's scroll.
+export function createScribbler(dialog, { reduced = false, onWrite = null, top = () => 56 } = {}) {
   const wrap = dialog.querySelector('.cv-wrap');
   const runner = dialog.querySelector('.cv-runner');
   const bubble = runner.querySelector('.cv-rb');
@@ -95,9 +96,10 @@ export function createScribbler(dialog, { reduced = false } = {}) {
   // Reading ahead: a line the reader has already scrolled past is finished on the spot,
   // and lines near the top of the screen are done at a brisker pace.
   let cur = -1, scrolled = false;
-  dialog.addEventListener('scroll', () => (scrolled = true), { passive: true });
-  const atEnd = () => dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 80;
-  const passed = (i) => i >= 0 && (steps[i].getBoundingClientRect().bottom < 90 || (atEnd() && i < steps.length - 1));
+  addEventListener('scroll', () => (scrolled = true), { passive: true });
+  const guard = () => top() + 34; // lines above this are under the top bar: the reader has moved on
+  const atEnd = () => dialog.getBoundingClientRect().bottom <= innerHeight - 40;
+  const passed = (i) => i >= 0 && (steps[i].getBoundingClientRect().bottom < guard() || (atEnd() && i < steps.length - 1));
   const pace = () => (cur < 0 || !scrolled ? 1 : atEnd() ? 2.2 : steps[cur].getBoundingClientRect().top < innerHeight * 0.3 ? 2.5 : 1);
   const ok = (id) => { if (id !== run) throw CANCEL; if (passed(cur)) throw SKIP; };
   const sleep = (ms, id) => new Promise((res) => setTimeout(res, ms / pace())).then(() => ok(id));
@@ -137,6 +139,7 @@ export function createScribbler(dialog, { reduced = false } = {}) {
     await sleep(120, id);
     S.writing = true;
     el.classList.add('struck');
+    onWrite?.('strike');
     for (const q of rects) {
       go(at(q, 0, 0.5), 1600);
       await arrive(id);
@@ -156,6 +159,7 @@ export function createScribbler(dialog, { reduced = false } = {}) {
     for (const c of chars) {
       go(at(c.getBoundingClientRect(), 1), 1500);
       c.classList.add('on');
+      onWrite?.('letter');
       await sleep(/[、。！？　 ]/.test(c.textContent) ? 2200 / cps : 1000 / cps, id);
       if (pace() > 1) c.nextElementSibling?.classList.add('on'); // in a hurry he writes two letters at a time
     }
@@ -186,7 +190,7 @@ export function createScribbler(dialog, { reduced = false } = {}) {
       await arrive(id);
     }
     // a heckle only when the reader is actually looking at this line; in a hurry he just moves on
-    if (pace() > 1 || step.getBoundingClientRect().bottom < 120) return;
+    if (pace() > 1 || step.getBoundingClientRect().bottom < guard() + 30) return;
     await face('front', id);
     S.gesture = gesture;
     say(step.dataset.say || '');

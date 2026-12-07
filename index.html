@@ -9,7 +9,16 @@
   <meta property="og:title" content="RICK ORPHEN — 仕事の記録" />
   <meta property="og:description" content="会社向けの AI 業務基盤・セキュリティ・映像と、個人向けの AI プロダクト・スクール。" />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://rickorphen.com/" />
+  <meta property="og:image" content="https://rickorphen.com/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://rickorphen.com/og.png" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <!-- 開幕: まぶたを閉じた状態で始める。本体の読み込みに失敗しても 7 秒で必ず開く -->
+  <script>(function(){var d=document.documentElement;if(matchMedia('(prefers-reduced-motion: reduce)').matches||location.hash||/[?&]og\b/.test(location.search))return;d.classList.add('intro');setTimeout(function(){d.classList.remove('intro','intro-open')},7000)})()</script>
+  <noscript><style>.lid{display:none}</style></noscript>
 </head>
 <body>
   <a class="skip" href="#works">仕事の一覧へ進む</a>
@@ -46,8 +55,12 @@
       <div class="hero-stage" aria-hidden="true"></div>
       <div class="hero-foot">
         <p class="hero-who"><strong>AI を、<br class="sp" />仕事に<span class="hl">実装</span>する。</strong></p>
-        <p class="hero-say">会社向けと個人向け、両方の現場でプロダクトを作っています。下に、作り込んだものを並べました。</p>
-        <button type="button" class="hero-hint"><span class="hint-dot" aria-hidden="true"></span>目を押すと、世界が裏返ります。</button>
+        <p class="hero-say"><span class="inkable">会社向けと個人向け、両方の現場でプロダクトを作っています。下に、作り込んだものを並べました。</span><span class="pen pen-note" aria-hidden="true">↳ 売るものも自分で作ってる。忙しいふり、ではない。</span></p>
+        <div class="hints">
+          <button type="button" class="hero-hint" id="hint-flip"><span class="hint-dot" aria-hidden="true"></span>目を押すと、世界が裏返ります。</button>
+          <button type="button" class="hero-hint" id="hint-dial"><span class="hint-dot" aria-hidden="true"></span>ダイヤルを 100 にすると、操縦士が出ます。</button>
+          <button type="button" class="hero-hint" id="hint-sound" aria-pressed="false"><span class="hint-dot" aria-hidden="true"></span><span id="sound-label">音を出す</span></button>
+        </div>
         <dl class="tele" aria-hidden="true"><div class="t-sub"><dt>瞳孔</dt><dd id="t-pupil">3.2 mm</dd></div><div class="t-sub"><dt>視線</dt><dd id="t-gaze">+0.00 / +0.00</dd></div><div><dt>あなたを見ている時間</dt><dd id="t-time">00:00</dd></div></dl>
       </div>
       <div class="labels" aria-hidden="true"></div>
@@ -63,6 +76,7 @@
 
     <section id="about" class="about" aria-labelledby="about-title">
       <h2 id="about-title"><span data-scramble>営業を統括して、</span><br /><span data-scramble>プロダクトも作る。</span></h2>
+      <p class="pen pen-note about-note" aria-hidden="true">↳ 肩書きを一つに絞れない人、とも言う。</p>
       <div class="about-body">
         <p>RICK ORPHEN。SQUARE ONE Inc. の AI Division で営業を統括しながら、売るものを自分でも作っています。</p>
         <p>会社には、業務基盤とセキュリティと映像を。個人には、AI プロダクトとスクールを。相手が変わっても、やっていることは同じで、AI を仕事の中に置くことです。</p>
@@ -71,7 +85,84 @@
           <div><dt>役割</dt><dd>営業統括・プロダクト制作</dd></div>
           <div><dt>名前</dt><dd>RICK ORPHEN</dd></div>
         </dl>
-        <p><button type="button" class="btn" id="career-open">ふざけた履歴書を読む</button></p>
+        <p><a class="btn" href="#career">ふざけた履歴書を読む</a></p>
+      </div>
+    </section>
+
+    <section id="career" class="career cv" aria-labelledby="cv-title">
+      <div class="cv-wrap">
+        <div class="cv-runner" aria-hidden="true">
+          <p class="cv-rb"></p>
+        </div>
+        <header class="cv-head">
+          <div>
+            <p class="cv-kicker">黒い字は、きれいに書いた履歴書。青い字は、操縦士の落書きです。</p>
+            <h2 id="cv-title" class="cv-step" data-say="タイトルから直す。"><span class="pen cv-ins">ふざけた</span>履歴書</h2>
+            <dl class="cv-id">
+              <div><dt>氏名</dt><dd>RICK ORPHEN</dd></div>
+              <div class="cv-step" data-say="全部、本業です。"><dt>特技</dt><dd>彫金、動画制作、マーケティング、開発<span class="pen cv-inl">　＋ 事業を立ち上げて、最後まで面倒を見ること</span></dd></div>
+            </dl>
+          </div>
+          <figure class="cv-photo cv-step" data-say="写真は、ぼく。">
+            <svg class="pen-head" viewBox="-60 -170 120 110" aria-hidden="true" focusable="false">
+                <path d="M-42 -110a4 6 0 1 0 0 10M42 -110a4 6 0 1 1 0 10" /><ellipse cx="0" cy="-112" rx="42" ry="38" />
+                <path d="M-41 -120C-44 -158 44 -158 41 -120" class="nofill" />
+                <path d="M-39 -124l5 -13 2 11 6 -17 2 14 7 -19 3 16 7 -18 3 16 7 -17 3 15 7 -14 2 12 6 -10" class="nofill thin" />
+                <path d="M-6 -150l-5 -13 9 8 4 -13 4 14 8 -7 -4 12" class="nofill" />
+                <path d="M-40 -144L-27 -148M27 -148L40 -144M-5 -150H5" class="nofill" /><circle cx="-16" cy="-150" r="11" /><circle cx="16" cy="-150" r="11" />
+                <circle cx="-9" cy="-112" r="2.3" class="dot" /><circle cx="9" cy="-112" r="2.3" class="dot" />
+                <path d="M0 -106q4 3 0 6M-6 -94q6 3 12 0" class="nofill" />
+              </svg>
+            <figcaption>写真<span class="pen cv-inl">（代理）</span></figcaption>
+          </figure>
+        </header>
+        <div class="cv-table">
+          <div class="cv-row cv-step" data-say="成績の話、誰もしてない。">
+            <p class="cv-clean">専門学校にて、貴金属造形およびデザイン（鍛金・彫金・デザイン史）を<s>優秀な成績で修了</s>。</p>
+            <p class="pen">金属を叩いてた。いまはキーボードを叩いてる。叩くものが変わっただけ。</p>
+          </div>
+          <div class="cv-row cv-step" data-say="ごまかすな。">
+            <p class="cv-clean">卒業後、数社にて<s>幅広い実務経験を積む</s>。</p>
+            <p class="pen">「数社」って何社だよ。数えろ。</p>
+          </div>
+          <div class="cv-row cv-step" data-say="力強く、は盛った。">
+            <p class="cv-clean">デジタル戦略の広告代理店を創業。<s>代表として事業を力強く牽引</s>。</p>
+            <p class="pen">彫金から広告。進路、曲がりすぎ。</p>
+          </div>
+          <div class="cv-row cv-step" data-say="戦略、あった？">
+            <p class="cv-clean">オウンドメディア、および P2P 分散サーバを活用したコンサルティング事業を<s>戦略的に展開</s>。</p>
+            <p class="pen">このへんから経歴のほうも分散しはじめる。</p>
+            <p class="cv-memo">何屋さんか聞かれると黙る時期</p>
+          </div>
+          <div class="cv-row cv-step" data-say="評価は自己申告。">
+            <p class="cv-clean">世界各国の IT カンファレンスに登壇し、<s>高い評価を得る</s>。</p>
+            <p class="pen">しゃべった。彫金の話は誰にも聞かれてない。</p>
+          </div>
+          <div class="cv-row cv-step" data-say="ここまでは、順調。">
+            <p class="cv-clean">事業を成長させ、<s>会社を成功に導く</s>。</p>
+            <p class="pen">ちゃんと伸ばした。ここは胸を張っていい。</p>
+          </div>
+          <div class="cv-row cv-step" data-say="ここは、ごまかさない。">
+            <p class="cv-clean">その後、<s>一身上の都合により会社を整理</s>。</p>
+            <p class="pen">自分で作った会社を、破産させました。いまも関係者の皆さんへの責任を背負って、働いています。</p>
+            <p class="cv-memo">うまくいった時と、いかなかった時。両方の判断を、自分の手でやってきた</p>
+          </div>
+          <div class="cv-row cv-step" data-say="絞れ。">
+            <p class="cv-clean">現在は動画制作・マーケティング・開発を<s>横断的に手がける</s>。</p>
+            <p class="pen">肩書きを一つに絞れない人、とも言う。</p>
+          </div>
+          <div class="cv-row cv-step" data-say="ここは本気。">
+            <p class="cv-clean">複数社の経営および顧問を務め、SQUARE ONE の AI Division にて<s>営業を統括</s>。</p>
+            <p class="pen">売るものも自分で作ってる。忙しいふり、ではない。</p>
+          </div>
+        </div>
+        <div class="cv-wish cv-step" data-say="本音はこっち。">
+          <p class="cv-wish-label">本人希望記入欄</p>
+          <p class="cv-clean"><s>貴社のご発展に貢献できる業務を希望いたします。</s></p>
+          <p class="pen">迷惑をかけた方々に、きちんとお返ししたい。そのために、本気で稼ぎます。手は抜きません。だから、割りのいい仕事を探しています。</p>
+          <p class="pen cv-wish-text">割りのいい仕事をください！</p>
+        </div>
+        <p class="cv-actions"><a class="btn" href="#contact" id="career-contact">仕事の相談をする</a><button type="button" class="btn btn-ghost" id="career-replay">もう一度、落書きさせる</button></p>
       </div>
     </section>
 
@@ -80,6 +171,7 @@
       <div class="contact-cols">
         <div>
           <h2 id="contact-title"><span data-scramble>訳のわからないものを、</span><br /><span data-scramble>一緒に作りましょう。</span></h2>
+          <p class="pen pen-note" aria-hidden="true">↳ 割りのいい仕事をください！</p>
           <p class="contact-lead">仕事の相談は、フォームからどうぞ。<a href="mailto:info@rickorphen.com">info@rickorphen.com</a> に届きます。</p>
           <p class="contact-links">
             <a class="btn btn-ghost" href="https://square-one.co.jp/" target="_blank" rel="noopener">SQUAREONE のサイトを開く</a>
@@ -116,6 +208,7 @@
         <p class="sheet-group" id="sheet-group"></p>
         <h2 id="sheet-name"></h2>
         <p class="sheet-lead" id="sheet-lead"></p>
+        <div class="sheet-flow" id="sheet-flow"></div>
         <p class="sheet-body" id="sheet-body"></p>
         <dl class="sheet-facts" id="sheet-facts"></dl>
         <p class="sheet-actions" id="sheet-actions"></p>
@@ -129,83 +222,6 @@
     </div>
   </dialog>
 
-  <dialog class="sheet cv" id="career" aria-labelledby="cv-title">
-    <button type="button" class="sheet-close" id="career-close">閉じる</button>
-    <div class="cv-wrap">
-      <div class="cv-runner" aria-hidden="true">
-        <p class="cv-rb"></p>
-      </div>
-      <header class="cv-head">
-        <div>
-          <p class="cv-kicker">黒い字は、きれいに書いた履歴書。青い字は、操縦士の落書きです。</p>
-          <h2 id="cv-title" class="cv-step" data-say="タイトルから直す。"><span class="pen cv-ins">ふざけた</span>履歴書</h2>
-          <dl class="cv-id">
-            <div><dt>氏名</dt><dd>RICK ORPHEN</dd></div>
-            <div class="cv-step" data-say="全部、本業です。"><dt>特技</dt><dd>彫金、動画制作、マーケティング、開発<span class="pen cv-inl">　＋ 事業を立ち上げて、最後まで面倒を見ること</span></dd></div>
-          </dl>
-        </div>
-        <figure class="cv-photo cv-step" data-say="写真は、ぼく。">
-          <svg class="pen-head" viewBox="-60 -170 120 110" aria-hidden="true" focusable="false">
-              <path d="M-42 -110a4 6 0 1 0 0 10M42 -110a4 6 0 1 1 0 10" /><ellipse cx="0" cy="-112" rx="42" ry="38" />
-              <path d="M-41 -120C-44 -158 44 -158 41 -120" class="nofill" />
-              <path d="M-39 -124l5 -13 2 11 6 -17 2 14 7 -19 3 16 7 -18 3 16 7 -17 3 15 7 -14 2 12 6 -10" class="nofill thin" />
-              <path d="M-6 -150l-5 -13 9 8 4 -13 4 14 8 -7 -4 12" class="nofill" />
-              <path d="M-40 -144L-27 -148M27 -148L40 -144M-5 -150H5" class="nofill" /><circle cx="-16" cy="-150" r="11" /><circle cx="16" cy="-150" r="11" />
-              <circle cx="-9" cy="-112" r="2.3" class="dot" /><circle cx="9" cy="-112" r="2.3" class="dot" />
-              <path d="M0 -106q4 3 0 6M-6 -94q6 3 12 0" class="nofill" />
-            </svg>
-          <figcaption>写真<span class="pen cv-inl">（代理）</span></figcaption>
-        </figure>
-      </header>
-      <div class="cv-table">
-        <div class="cv-row cv-step" data-say="成績の話、誰もしてない。">
-          <p class="cv-clean">専門学校にて、貴金属造形およびデザイン（鍛金・彫金・デザイン史）を<s>優秀な成績で修了</s>。</p>
-          <p class="pen">金属を叩いてた。いまはキーボードを叩いてる。叩くものが変わっただけ。</p>
-        </div>
-        <div class="cv-row cv-step" data-say="ごまかすな。">
-          <p class="cv-clean">卒業後、数社にて<s>幅広い実務経験を積む</s>。</p>
-          <p class="pen">「数社」って何社だよ。数えろ。</p>
-        </div>
-        <div class="cv-row cv-step" data-say="力強く、は盛った。">
-          <p class="cv-clean">デジタル戦略の広告代理店を創業。<s>代表として事業を力強く牽引</s>。</p>
-          <p class="pen">彫金から広告。進路、曲がりすぎ。</p>
-        </div>
-        <div class="cv-row cv-step" data-say="戦略、あった？">
-          <p class="cv-clean">オウンドメディア、および P2P 分散サーバを活用したコンサルティング事業を<s>戦略的に展開</s>。</p>
-          <p class="pen">このへんから経歴のほうも分散しはじめる。</p>
-          <p class="cv-memo">何屋さんか聞かれると黙る時期</p>
-        </div>
-        <div class="cv-row cv-step" data-say="評価は自己申告。">
-          <p class="cv-clean">世界各国の IT カンファレンスに登壇し、<s>高い評価を得る</s>。</p>
-          <p class="pen">しゃべった。彫金の話は誰にも聞かれてない。</p>
-        </div>
-        <div class="cv-row cv-step" data-say="ここまでは、順調。">
-          <p class="cv-clean">事業を成長させ、<s>会社を成功に導く</s>。</p>
-          <p class="pen">ちゃんと伸ばした。ここは胸を張っていい。</p>
-        </div>
-        <div class="cv-row cv-step" data-say="ここは、ごまかさない。">
-          <p class="cv-clean">その後、<s>一身上の都合により会社を整理</s>。</p>
-          <p class="pen">自分で作った会社を、破産させました。いまも関係者の皆さんへの責任を背負って、働いています。</p>
-          <p class="cv-memo">うまくいった時と、いかなかった時。両方の判断を、自分の手でやってきた</p>
-        </div>
-        <div class="cv-row cv-step" data-say="絞れ。">
-          <p class="cv-clean">現在は動画制作・マーケティング・開発を<s>横断的に手がける</s>。</p>
-          <p class="pen">肩書きを一つに絞れない人、とも言う。</p>
-        </div>
-        <div class="cv-row cv-step" data-say="ここは本気。">
-          <p class="cv-clean">複数社の経営および顧問を務め、SQUARE ONE の AI Division にて<s>営業を統括</s>。</p>
-          <p class="pen">売るものも自分で作ってる。忙しいふり、ではない。</p>
-        </div>
-      </div>
-      <div class="cv-wish cv-step" data-say="本音はこっち。">
-        <p class="cv-wish-label">本人希望記入欄</p>
-        <p class="cv-clean"><s>貴社のご発展に貢献できる業務を希望いたします。</s></p>
-        <p class="pen">迷惑をかけた方々に、きちんとお返ししたい。そのために、本気で稼ぎます。手は抜きません。だから、割りのいい仕事を探しています。</p>
-        <p class="pen cv-wish-text">割りのいい仕事をください！</p>
-      </div>
-      <p class="cv-actions"><a class="btn" href="#contact" id="career-contact">仕事の相談をする</a><button type="button" class="btn btn-ghost" id="career-replay">もう一度、落書きさせる</button></p>
-    </div>
-  </dialog>
 
   <script type="module" src="/src/main.js"></script>
 </body>

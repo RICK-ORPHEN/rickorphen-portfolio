@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeSat } from './sats.js';
 
 const PAPER = '#d9dad6';
 const RED = '#f0231c';
@@ -80,17 +81,19 @@ const HALFTONE = {
     }`,
 };
 
-// [x, y, scale, halftone, terrain]
+// [x, y, scale, halftone, terrain] — hero, works, about, career, contact
 const KF_LAND = [
   [0.0, 0.0, 1.4, 0, 0.0],
   [4.2, -1.95, 0.72, 0, 0.0],
   [-2.7, 0.0, 1.65, 1, 0.1],
+  [4.75, 0.35, 1.5, 0, 0.0],
   [3.0, 0.75, 0.9, 0, 1.0],
 ];
 const KF_PORT = [
   [0.0, 0.4, 0.7, 0, 0.0],
   [1.05, -2.45, 0.3, 0, 0.0],
   [0.0, -2.0, 0.85, 1, 0.1],
+  [1.0, -2.55, 0.42, 0, 0.0],
   [0.85, -1.25, 0.36, 0, 1.0],
 ];
 
@@ -280,27 +283,15 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     red: new THREE.MeshStandardMaterial({ color: new THREE.Color(RED), roughness: 0.35, metalness: 0 }),
     cobalt: new THREE.MeshStandardMaterial({ color: new THREE.Color(COBALT), roughness: 0.35, metalness: 0 }),
     chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 1 }),
+    paper: new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.7, metalness: 0 }),
   };
-  const shapes = [
-    () => new THREE.TorusKnotGeometry(0.6, 0.2, 96, 12),
-    () => new THREE.OctahedronGeometry(0.95),
-    () => new THREE.TorusGeometry(0.65, 0.26, 16, 48),
-    () => new THREE.ConeGeometry(0.75, 1.35, 4),
-    () => new THREE.BoxGeometry(1.05, 1.05, 1.05),
-    () => new THREE.IcosahedronGeometry(0.95, 0),
-    () => new THREE.CylinderGeometry(0.5, 0.5, 1.25, 28),
-    () => new THREE.TetrahedronGeometry(1.05),
-    () => new THREE.CapsuleGeometry(0.42, 0.8, 6, 18),
-    () => new THREE.DodecahedronGeometry(0.9),
-  ];
-  const matOrder = ['chrome', 'ink', 'red', 'ink', 'cobalt', 'chrome', 'ink', 'red', 'cobalt', 'ink'];
   const sats = [];
   const perGroup = { b2b: works.filter((w) => w.group === 'b2b').length, b2c: works.filter((w) => w.group === 'b2c').length };
   const seen = { b2b: 0, b2c: 0 };
   works.forEach((w, i) => {
-    const mesh = new THREE.Mesh(shapes[i % shapes.length](), mats[matOrder[i % matOrder.length]]);
+    const mesh = makeSat(w.id, mats); // one recognisable object per work (src/sats.js)
     const k = seen[w.group]++;
-    mesh.userData = { id: w.id, base: (k / perGroup[w.group]) * Math.PI * 2 + (w.group === 'b2c' ? 0.6 : 0), size: 0.2, grow: 0, i };
+    mesh.userData = { id: w.id, base: (k / perGroup[w.group]) * Math.PI * 2 + (w.group === 'b2c' ? 0.6 : 0), size: 0.3, grow: 0, spin: i * 1.3, i };
     rings[w.group].add(mesh);
     sats.push(mesh);
   });
@@ -405,9 +396,14 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     again: false,
     pilot: 0,
     pilotOn: false,
-    stage: null, // portrait: where the hero layout leaves room for the eye, in screen px {x, y, d}
+    stage: null, // where the hero layout leaves room for the eye, in screen px {x, y, d}
     ring: 1,
+    intro: 0, // 1 while the opening plays: the eye waits, large, in the middle of the screen
+    introTo: 0,
+    first: true,
   };
+  const eul = new THREE.Euler();
+  const satQ = new THREE.Quaternion();
   const sac = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
   const target = new THREE.Vector3();
@@ -436,21 +432,31 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     }
   }
 
+  // world units per screen pixel at the eye's depth
+  const unit = () => (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / S.h;
+  function pose(i, port, f) {
+    const a = (port ? KF_PORT : KF_LAND)[i];
+    let p = [a[0] * f, a[1], a[2] * (port ? 1 : Math.min(f, 1)), a[3], a[4]];
+    if (i === 0) {
+      const u = unit();
+      // the page says where the eye belongs (the O of ORPHEN, or the stage on a phone)
+      if (S.stage) p = [(S.stage.x - S.w / 2) * u, (S.h / 2 - S.stage.y) * u, ((S.stage.d / 2) * u) / 1.12, 0, 0];
+      if (S.intro > 0.001) {
+        const s = (0.3 * Math.min(S.w, S.h) * u) / 1.12;
+        p = [lerp(p[0], 0, S.intro), lerp(p[1], 0, S.intro), lerp(p[2], s, S.intro), 0, 0];
+      }
+    }
+    return p;
+  }
   function keyframe() {
     const aspect = S.w / S.h;
     const port = aspect < 0.82;
-    const kf = port ? KF_PORT : KF_LAND;
     const f = port ? 1 : THREE.MathUtils.clamp(aspect / 1.6, 0.62, 1.08);
-    const i = Math.min(Math.floor(S.zone), kf.length - 2);
+    const i = Math.min(Math.floor(S.zone), KF_LAND.length - 2);
     const t = THREE.MathUtils.clamp(S.zone - i, 0, 1);
-    let a = kf[i];
-    const b = kf[i + 1];
-    if (port && i === 0 && S.stage) {
-      // fill the stage the page left for the eye: size from its diameter, position from its centre
-      const u = (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / S.h;
-      a = [(S.stage.x - S.w / 2) * u, (S.h / 2 - S.stage.y) * u, (S.stage.d / 2) * u / 1.12, 0, 0];
-    }
-    return [lerp(a[0], b[0], t) * f, lerp(a[1], b[1], t), lerp(a[2], b[2], t) * (port ? 1 : Math.min(f, 1)), lerp(a[3], b[3], t), lerp(a[4], b[4], t)];
+    const a = pose(i, port, f);
+    const b = pose(i + 1, port, f);
+    return a.map((v, j) => lerp(v, b[j], t));
   }
 
   let last = performance.now();
@@ -463,8 +469,14 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     U.time.value += dt * speed;
     const k = 1 - Math.exp(-dt * 4.5);
 
-    const [kx, ky, ks, kh, kt] = keyframe();
-    target.set(kx, ky - 0.8 * S.pilot * (S.zone < 1 ? 1 - S.zone : 0), 0); // make headroom for the pilot under the top bar
+    S.intro += (S.introTo - S.intro) * (1 - Math.exp(-dt * 3.2));
+    const [kx, ky, ks0, kh, kt] = keyframe();
+    const port = S.w / S.h < 0.82;
+    const hero = S.zone < 1 ? 1 - S.zone : 0;
+    // make headroom for the pilot under the top bar; on a phone the eye also shrinks a little for him
+    target.set(kx, ky - (port ? 0.5 : S.stage ? 0.12 : 0.8) * S.pilot * hero, 0); // as the O of ORPHEN the eye already has open sky above it
+    const ks = ks0 * (1 - (port ? 0.3 : 0) * S.pilot * hero);
+    if (S.first) { eye.position.copy(target); S.scale = ks; S.first = false; }
     eye.position.lerp(target, k);
     S.scale = lerp(S.scale, ks, k);
     S.half = lerp(S.half, kh, k);
@@ -474,6 +486,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     S.nextBlink -= dt;
     if (S.nextBlink < 0 && S.blinkT < 0) {
       S.blinkT = 0;
+      if (S.onBlink && S.zone < 1) S.onBlink();
       S.again = !S.again && Math.random() < 0.18;
       S.nextBlink = S.again ? 0.16 : 2.2 + Math.random() * 4.5;
     }
@@ -491,7 +504,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     eye.scale.setScalar(S.scale);
     rig.position.copy(eye.position);
     // on a phone the big eye would push the orbits off screen, so they stay tighter while the hero shows
-    const ringTo = S.w / S.h < 0.82 ? lerp(0.6, 1, THREE.MathUtils.clamp(S.zone, 0, 1)) : 1;
+    const ringTo = lerp(port ? 0.6 : 0.7, 1, THREE.MathUtils.clamp(S.zone, 0, 1));
     S.ring = lerp(S.ring, ringTo, k);
     rig.scale.setScalar(S.scale * S.ring);
 
@@ -541,6 +554,10 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     rig.rotation.y = S.spin;
     rig.rotation.z = Math.sin(U.time.value * 0.21) * 0.08 * (0.3 + n);
     const t = U.time.value;
+    for (const key in rings) {
+      const ud = rings[key].userData;
+      rings[key].getWorldQuaternion((ud.inv ||= new THREE.Quaternion())).invert();
+    }
     for (const m of sats) {
       const ring = m.parent;
       const d = m.userData;
@@ -548,9 +565,11 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
       const r = ring.userData.r * (1 + 0.22 * n * Math.sin(3 * a + d.i));
       m.position.set(Math.cos(a) * r, Math.sin(a) * r, n * 0.55 * Math.sin(t * 1.3 + d.i * 1.7));
       d.grow = lerp(d.grow, S.hi === d.id ? 1 : 0, 1 - Math.exp(-dt * 9));
-      m.scale.setScalar(d.size * (1 + d.grow * 1.9));
-      m.rotation.x += dt * (0.5 + d.grow * 3 + n);
-      m.rotation.y += dt * (0.7 + d.grow * 3 + n * 0.6);
+      m.scale.setScalar(d.size * (1 + d.grow * 1.2));
+      // stay upright and turn slowly so the shape reads; the dial makes them tumble
+      d.spin += dt * (0.55 + d.grow * 2.5 + n * 0.9);
+      eul.set(0.32 + Math.sin(t * 0.7 + d.i) * 0.16 + n * n * Math.sin(t * 1.9 + d.i) * 1.1, d.spin, Math.sin(t * 0.5 + d.i * 2) * 0.14 + n * n * Math.sin(t * 1.3 + d.i) * 0.8);
+      m.quaternion.copy(ring.userData.inv).multiply(satQ.setFromEuler(eul));
     }
 
     TU.uAmp.value = lerp(TU.uAmp.value, 0.22 + n * 1.2, k);
@@ -584,6 +603,20 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     setNonsense(v) { S.n = v; },
     setZone(v) { S.zone = v; },
     setStage(st) { S.stage = st; },
+    setIntro(v, now = false) { S.introTo = v; if (now) S.intro = v; },
+    hitSat(cx, cy) {
+      let best = null;
+      let bd = 1e9;
+      const px = 1 / unit();
+      for (const m of sats) {
+        m.getWorldPosition(tmp);
+        tmp.project(camera);
+        const d = Math.hypot(cx - (tmp.x * 0.5 + 0.5) * S.w, cy - (-tmp.y * 0.5 + 0.5) * S.h);
+        const r = Math.max(24, m.userData.size * S.scale * S.ring * 1.3 * px);
+        if (d < r && d < bd) { bd = d; best = m.userData.id; }
+      }
+      return best;
+    },
     setPointer(x, y) { S.pointer.set(x, y); S.pointerAt = performance.now(); },
     highlight(id) { S.hi = id; },
     spin(dx) { S.spinVel += dx * 0.012; },
@@ -591,6 +624,8 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     holdLid(v) { S.lidHold = v; },
     setPilot(on) { S.pilotOn = on; },
     onLabels(fn) { S.onLabels = fn; },
+    onBlink(fn) { S.onBlink = fn; },
+    setSats(on) { rig.visible = on; }, // the share card is taken without the orbit
     setTheme(theme) {
       ink.set(theme === 'void' ? PAPER : '#000000');
       // materials copy their colour on construction, so update each one

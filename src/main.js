@@ -3,7 +3,7 @@ import '@fontsource-variable/bodoni-moda/opsz-italic.css';
 import './fonts.css';
 import './style.css';
 import { works, groups } from './data.js';
-import { createScene } from './scene.js';
+import { sound } from './sound.js';
 import { createPilot } from './pilot.js';
 import { createScribbler } from './scribbler.js';
 
@@ -12,6 +12,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (/[?&]og\b/.test(location.search)) root.classList.add('og'); // tools/og.py photographs this for the share card
 
 /* ---------- sigils: one generated mark per work ---------- */
 function rng(seed) {
@@ -61,14 +62,17 @@ const letters = [];
     ch.className = 'ch';
     ch.textContent = c;
     let dot = null;
-    if (DOTS[c] && !(c === 'R' && word === 'ORPHEN')) {
+    const slot = word === 'ORPHEN' && c === 'O';
+    if (slot) ch.classList.add('o-slot'); // the eye itself is this letter
+    ch.style.setProperty('--i', letters.length);
+    if (DOTS[c] && !slot && !(c === 'R' && word === 'ORPHEN')) {
       dot = document.createElement('i');
       dot.style.setProperty('--dx', DOTS[c][0] + '%');
       dot.style.setProperty('--dy', DOTS[c][1] + '%');
       ch.append(dot);
     }
     line.append(ch);
-    letters.push({ ch, dot, ph: letters.length * 1.7 + i });
+    letters.push({ ch, dot, slot, ph: letters.length * 1.7 + i });
   });
 });
 
@@ -82,13 +86,14 @@ Object.entries(groups).forEach(([key, g]) => {
   sec.setAttribute('aria-labelledby', `g-${key}`);
   sec.innerHTML = `<header class="group-head"><h3 id="g-${key}">${g.label}</h3><p>${g.note}</p><span class="count" aria-label="${list.length} 件">${list.length}</span></header><ul></ul>`;
   const ul = $('ul', sec);
-  list.forEach((w) => {
+  list.forEach((w, k) => {
     const i = works.indexOf(w);
     const li = document.createElement('li');
+    li.style.setProperty('--k', k);
     li.innerHTML = `<button type="button" class="row" data-id="${w.id}" aria-label="${w.name}、${w.kind}。くわしく見る">
       <span class="row-sigil">${sigil(w.id)}</span>
       <span class="row-name" data-scramble aria-hidden="true" style="--off:${OFF[i % OFF.length]}">${w.name}</span>
-      <span class="row-kind" aria-hidden="true">${w.kind}</span>
+      <span class="row-kind" aria-hidden="true"><b class="row-lead">${w.lead}</b><span>${w.kind}</span></span>
     </button>`;
     ul.append(li);
   });
@@ -98,14 +103,18 @@ const eyesEl = $('.eyes');
 eyesEl.innerHTML = Array.from({ length: 8 }, (_, i) => sigil('eye' + i * 7)).join('');
 
 /* ---------- 3D ---------- */
+// three.js is the heavy part, so it arrives after the first paint; the closed lids of the opening cover the wait
 let scene = null;
-try {
-  scene = createScene($('#gl'), works, { reducedMotion: reduced });
-} catch (err) {
-  root.classList.add('no-webgl');
-}
-
-window.rickEye = scene; // try rickEye.blink() in the console
+const sceneReady = import('./scene.js')
+  .then(({ createScene }) => {
+    scene = createScene($('#gl'), works, { reducedMotion: reduced });
+    scene.setNonsense(n);
+    scene.setTheme(root.dataset.theme);
+    scene.onLabels(onLabels);
+    scene.onBlink(() => sound.blink());
+    window.rickEye = scene; // try rickEye.blink() in the console
+  })
+  .catch(() => root.classList.add('no-webgl'));
 
 /* ---------- labels that ride the satellites ---------- */
 const labelEls = {};
@@ -117,28 +126,40 @@ works.forEach((w) => {
   labelEls[w.id] = s;
 });
 let zone = 0;
-scene?.onLabels((list) => {
-  const show = zone < 0.35 && !$('#sheet').open;
+let hoverSat = null; // the orbiting object under the pointer
+let rowHi = null; // the row being hovered or focused
+let labelsUntil = 0;
+function onLabels(list) {
+  const base = zone < 0.35 && !$('#sheet').open;
+  const roll = performance.now() < labelsUntil;
   for (const l of list) {
     const el = labelEls[l.id];
-    el.style.opacity = show && l.front ? 1 : 0;
-    if (show) el.style.transform = `translate(${l.x + 10}px, ${l.y - 5}px)`;
+    const show = base && (hoverSat === l.id || (roll && l.front));
+    el.style.opacity = show ? 1 : 0;
+    if (show) el.style.transform = `translate(${l.x + 16}px, ${l.y - 5}px)`;
   }
-});
+}
 
 /* ---------- 訳わからなさ dial ---------- */
 const dial = $('#dial');
 const dialOut = $('#dial-out');
 const dialState = $('#dial-state');
 let n = 0.35;
+let lastPct = -1;
 function setN(v, fromUser = true) {
   n = Math.max(0, Math.min(1, v));
   const pct = Math.round(n * 100);
+  // the dial runs through the whole page: 0 is the tidy official version, 80 and up lets the honest scribbles out
+  root.classList.toggle('sane', pct === 0 && !reduced);
+  root.classList.toggle('honest', pct >= 80);
+  if (pct !== lastPct && pct % 3 === 0) sound.tick(n);
+  lastPct = pct;
   root.style.setProperty('--n', n.toFixed(3));
   dialOut.textContent = pct;
   dialState.textContent = pct === 0 ? 'Sane' : pct < 40 ? 'Still readable' : pct < 80 ? 'Getting weird' : pct < 100 ? 'Unreadable' : 'Pilot on deck';
   if (!fromUser) dial.value = pct;
   scene?.setNonsense(n);
+  cvCheck();
 }
 dial.addEventListener('input', () => setN(dial.value / 100));
 $('#calm').addEventListener('click', () => setN(0, false));
@@ -218,6 +239,9 @@ function fill(i) {
   $('#sheet-name').textContent = w.name;
   $('#sheet-lead').textContent = w.lead;
   $('#sheet-body').textContent = w.body;
+  $('#sheet-flow').innerHTML =
+    (w.num ? `<p class="sheet-num"><b>${w.num[0]}</b><span>${w.num[1]}</span><em>${w.num[2]}</em></p>` : '') +
+    (w.flow ? `<ol class="flow" aria-label="流れ">${w.flow.map((s) => `<li>${s}</li>`).join('')}</ol>` : '');
   $('#sheet-facts').innerHTML = w.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const act = $('#sheet-actions');
   act.innerHTML = w.url
@@ -273,7 +297,7 @@ function openSheet(i, ev) {
     sheet.style.setProperty('--oy', `${ev.clientY}px`);
   }
   fill(i);
-  if (!sheet.open) sheet.showModal();
+  if (!sheet.open) { sheet.showModal(); sound.open(); }
   thumb.classList.remove('on');
 }
 // cases: one video plays at a time; clip buttons swap the source
@@ -309,6 +333,7 @@ $$('.row').forEach((row) => {
   const i = works.findIndex((w) => w.id === row.dataset.id);
   const w = works[i];
   const on = () => {
+    rowHi = w.id;
     scene?.highlight(w.id);
     if (fine && w.shot) {
       thumbImg.src = `/shots/${w.shot}-ht.webp`;
@@ -316,6 +341,7 @@ $$('.row').forEach((row) => {
     }
   };
   const off = () => {
+    rowHi = null;
     scene?.highlight(null);
     thumb.classList.remove('on');
   };
@@ -337,6 +363,7 @@ function flip() {
     scene?.setTheme(next);
   };
   scene?.blink();
+  sound.flip();
   if (reduced) return apply();
   flipping = true;
   root.classList.add('blink');
@@ -346,8 +373,27 @@ function flip() {
     flipping = false;
   }, 300);
 }
-const hint = $('.hero-hint');
-hint.addEventListener('click', flip);
+$('#hint-flip').addEventListener('click', flip);
+
+/* ---------- hints: one tap shows each trick ---------- */
+const easeIO = (a) => 0.5 - Math.cos(Math.PI * a) / 2;
+$('#hint-dial').addEventListener('click', () => {
+  const from = n;
+  const to = n >= 0.995 ? 0.35 : 1;
+  const t0 = performance.now();
+  const step = (now) => {
+    const a = Math.min(1, (now - t0) / 1300);
+    setN(from + (to - from) * easeIO(a), false);
+    if (a < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+});
+const soundBtn = $('#hint-sound');
+soundBtn.addEventListener('click', () => {
+  const v = sound.toggle();
+  soundBtn.setAttribute('aria-pressed', String(v));
+  $('#sound-label').textContent = v ? '音を止める' : '音を出す';
+});
 
 /* ---------- pointer ---------- */
 const pet = $('.pet');
@@ -356,13 +402,23 @@ const interactive = (t) => t instanceof Element && t.closest('a, button, input, 
 addEventListener('pointermove', (e) => {
   P.x = e.clientX;
   P.y = e.clientY;
+  P.moved = true;
   scene?.setPointer((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (P.down && !P.down.blocked) {
     scene?.spin(e.clientX - P.down.lx);
     P.down.lx = e.clientX;
     P.down.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
   }
-  if (fine && scene) root.style.cursor = !interactive(e.target) && scene.hitEye(e.clientX, e.clientY) ? 'pointer' : '';
+  if (fine && scene) {
+    const free = !interactive(e.target);
+    const s = free && zone < 0.6 ? scene.hitSat(e.clientX, e.clientY) : null;
+    if (s !== hoverSat) {
+      hoverSat = s;
+      if (!rowHi) scene.highlight(s);
+      if (s) sound.blip();
+    }
+    root.style.cursor = free && (s || scene.hitEye(e.clientX, e.clientY)) ? 'pointer' : '';
+  }
 });
 addEventListener('pointerdown', (e) => {
   P.down = { x: e.clientX, y: e.clientY, lx: e.clientX, moved: 0, t: performance.now(), blocked: !!interactive(e.target) };
@@ -371,7 +427,10 @@ addEventListener('pointerup', (e) => {
   const d = P.down;
   P.down = null;
   if (!d || d.blocked || !scene) return;
-  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 500 && scene.hitEye(e.clientX, e.clientY)) flip();
+  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 8 || performance.now() - d.t >= 500) return;
+  const s = zone < 0.6 ? scene.hitSat(e.clientX, e.clientY) : null;
+  if (s) openSheet(works.findIndex((w) => w.id === s), e);
+  else if (scene.hitEye(e.clientX, e.clientY)) flip();
 });
 
 /* ---------- hero bars: stripes that bend around the eye ---------- */
@@ -393,15 +452,21 @@ function drawBars(t) {
   const top = tb.top - box.top;
   const floor = $('.hero-foot').getBoundingClientRect().top - box.top - 14;
   const period = tb.height / NB;
-  const thick = period * 0.4;
+  // engraved hairlines at rest; the dial fattens them into op-art, and at 0 they are gone
+  const thick = period * 0.52 * Math.pow(n, 1.35);
+  if (thick < 0.6) {
+    if (barPaths[0].hasAttribute('d')) barPaths.forEach((p) => p.removeAttribute('d'));
+    return;
+  }
   const W = box.width;
-  const edge = (y0, i) => {
+  // both edges of a line are pushed the same way (by where its middle lies), so a thin line stays thin as it bends round the eye
+  const edge = (y0, i, mid) => {
     const pts = [];
     for (let k = 0; k <= 40; k++) {
       const x = (W * k) / 40;
       const dx = (x - ex) / R;
       const dy = (y0 - ey) / R;
-      const push = Math.sign(dy || 1) * R * 0.62 * Math.exp(-(dx * dx + dy * dy * 0.7));
+      const push = Math.sign(mid - ey || 1) * R * 0.62 * Math.exp(-(dx * dx + dy * dy * 0.7));
       const wave = Math.sin(x * 0.006 + t * 0.8 + i * 0.9) * n * period * 0.45;
       pts.push(`${x.toFixed(1)} ${Math.min(y0 + push + wave, floor - (NB - i) * 3).toFixed(1)}`);
     }
@@ -409,8 +474,8 @@ function drawBars(t) {
   };
   for (let i = 0; i < NB; i++) {
     const y = top + period * i + (period - thick) / 2;
-    const a = edge(y, i);
-    const b = edge(y + thick, i).reverse();
+    const a = edge(y, i, y + thick / 2);
+    const b = edge(y + thick, i, y + thick / 2).reverse();
     barPaths[i].setAttribute('d', `M${a.join('L')}L${b.join('L')}Z`);
   }
 }
@@ -444,7 +509,7 @@ function drawTele() {
 }
 
 /* ---------- frame loop ---------- */
-const secs = ['.hero', '#works', '#about', '#contact'].map((s) => $(s));
+const secs = ['.hero', '#works', '#about', '#career', '#contact'].map((s) => $(s));
 const title = $('.hero-title');
 let pupils = [];
 const refreshPupils = () => (pupils = $$('.pupil'));
@@ -464,32 +529,40 @@ function zoneNow() {
 }
 
 let tick = 0;
-/* on a phone the eye fills the room the hero layout leaves for it (.hero-stage) */
+/* where the eye belongs in the hero: on a phone, the room the layout leaves (.hero-stage); otherwise the O of ORPHEN */
 const stageEl = $('.hero-stage');
+const slotEl = $('.o-slot');
+let pilotOut = false;
 function stageNow() {
-  if (innerWidth / innerHeight >= 0.82) return null;
   const b = stageEl.getBoundingClientRect();
-  if (b.height < 40) return null;
-  return { x: b.left + b.width / 2, y: b.top + b.height / 2, d: Math.min(b.width, b.height) };
+  if (b.height >= 40) return { x: b.left + b.width / 2, y: b.top + b.height / 2, d: Math.min(b.width, b.height) };
+  const s = slotEl.getBoundingClientRect();
+  if (!s.width) return null;
+  // the slot is one line tall (0.84em), so its height gives the type size without asking for computed style
+  return { x: s.left + s.width / 2, y: s.top + s.height * 0.5, d: (s.height / 0.84) * 1.16 };
 }
 
 function loop(now) {
   zone = zoneNow();
   scene?.setZone(zone);
   scene?.setStage(stageNow());
-  if (!sheet.open && !career.open) scene?.frame(now); // nothing of the 3D is visible behind a full-screen sheet
+  if (!sheet.open) scene?.frame(now); // nothing of the 3D is visible behind a full-screen sheet
 
   const t = now / 1000;
   if (zone < 1 && !reduced) drawBars(t);
   if (tick % 6 === 0) drawTele();
   ptr.speed *= 0.9;
-  const out = pilot(now, scene ? scene.seatScreen() : null, ptr, { summon: n >= 0.995 && !reduced, keep: n >= 0.8, hide: sheet.open || career.open, quiet: zone > 0.12, jolt: jolt && n < 0.995 });
+  // he stays out of the résumé section: his double is already at work there
+  const out = pilot(now, scene ? scene.seatScreen() : null, ptr, { summon: n >= 0.995 && !reduced, keep: n >= 0.8, hide: sheet.open || (zone > 2.45 && zone < 3.8), quiet: zone > 0.12, jolt: jolt && n < 0.995 });
+  if (out && !pilotOut) sound.pop();
+  pilotOut = out;
   jolt = false;
   scene?.setPilot(out);
   // hero letters drift with the dial
   if (!reduced && zone < 1) {
     const fs = parseFloat(getComputedStyle(title).fontSize);
     for (const l of letters) {
+      if (l.slot) continue; // the eye sits here, so this letter holds still
       const a = n * fs * 0.075;
       const x = Math.sin(t * 0.7 + l.ph) * a;
       const y = Math.cos(t * 0.55 + l.ph * 1.3) * a;
@@ -535,20 +608,33 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-/* ---------- career sheet: the pilot walks over the résumé and scribbles on it ---------- */
-const career = $('#career');
-const scribbler = createScribbler(career, { reduced });
-function cvOpen() {
-  if (!career.open) career.showModal();
-  career.scrollTop = 0;
-  history.replaceState(null, '', '#career');
+/* ---------- career: the résumé is part of the page; when it scrolls into view the pilot walks over it and scribbles ---------- */
+var cv = null; // `var` on purpose: setN() runs before this line and must be able to ask
+const careerEl = $('#career');
+const scribbler = createScribbler(careerEl, {
+  reduced,
+  onWrite: (kind) => sound.scratch(kind === 'strike'),
+  top: () => $('.bar').offsetHeight,
+});
+cv = { seen: false, started: false };
+function cvCheck() {
+  // at 0 the page shows the official version, so he waits until the dial moves
+  if (!cv || cv.started || !cv.seen || (n === 0 && !reduced)) return;
+  cv.started = true;
   scribbler.start();
 }
-$('#career-open').addEventListener('click', cvOpen);
-$('#career-replay').addEventListener('click', () => { career.scrollTop = 0; scribbler.start(); });
-$('#career-close').addEventListener('click', () => career.close());
-$('#career-contact').addEventListener('click', () => career.close());
-career.addEventListener('close', () => { scribbler.stop(); if (location.hash === '#career') history.replaceState(null, '', location.pathname); });
+new IntersectionObserver(
+  (entries) => {
+    if (entries.some((e) => e.isIntersecting)) cv.seen = true;
+    cvCheck();
+  },
+  { rootMargin: '0px 0px -25% 0px' }
+).observe($('.cv-head', careerEl));
+$('#career-replay').addEventListener('click', () => {
+  careerEl.scrollIntoView();
+  cv.started = true;
+  scribbler.start();
+});
 
 /* ---------- contact form ---------- */
 const form = $('#contact-form');
@@ -583,7 +669,92 @@ form.addEventListener('submit', async (e) => {
 const fromHash = () => {
   const i = works.findIndex((w) => `#${w.id}` === location.hash);
   if (i >= 0) openSheet(i);
-  if (location.hash === '#career' && !career.open) cvOpen();
 };
 addEventListener('hashchange', fromHash);
 fromHash();
+
+/* ---------- rows arrive as they scroll into view ---------- */
+const rowIO = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add('in');
+      rowIO.unobserve(e.target);
+    }
+  },
+  { rootMargin: '0px 0px -8% 0px' }
+);
+$$('#work-groups li, .group-head').forEach((el) => (reduced ? el.classList.add('in') : rowIO.observe(el)));
+
+/* ---------- opening: the lids part, the eye wakes, looks around, finds you; then the page arrives ---------- */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function opening() {
+  if (!root.classList.contains('intro')) {
+    labelsUntil = performance.now() + 2600;
+    return;
+  }
+  await Promise.race([sceneReady, wait(3500)]);
+  await Promise.race([document.fonts ? document.fonts.ready : null, wait(1200)]);
+  if (!root.classList.contains('intro')) return; // the 7-second safety in index.html got there first
+  let quick = false;
+  try {
+    quick = !!sessionStorage.getItem('ro-seen');
+    sessionStorage.setItem('ro-seen', '1');
+  } catch (e) { /* private mode: play the full opening */ }
+
+  let done = false;
+  const skipOn = ['wheel', 'touchmove', 'keydown'];
+  const finish = () => {
+    if (done) return;
+    done = true;
+    skipOn.forEach((ev) => removeEventListener(ev, finish));
+    scene?.holdLid(null);
+    scene?.setIntro(0);
+    root.classList.remove('intro', 'intro-open');
+    labelsUntil = performance.now() + 3400; // roll call: each object says what it is, once
+  };
+  skipOn.forEach((ev) => addEventListener(ev, finish, { passive: true }));
+  const beat = async (ms) => {
+    await wait(ms);
+    if (done) throw finish;
+  };
+  try {
+    if (scene) {
+      scene.setIntro(1, true);
+      scene.holdLid(1);
+      scene.setPointer(0, 0);
+    }
+    await beat(140); // one frame behind the closed lids
+    root.classList.add('intro-open');
+    if (quick || !scene) {
+      await beat(520);
+      return finish();
+    }
+    await beat(640);
+    const t0 = performance.now();
+    await new Promise((res) => {
+      const open = (now) => {
+        const a = Math.min(1, (now - t0) / 420);
+        if (!done) scene.holdLid(1 - easeIO(a));
+        a < 1 && !done ? requestAnimationFrame(open) : res();
+      };
+      requestAnimationFrame(open);
+    });
+    if (done) return;
+    scene.holdLid(null);
+    await beat(200);
+    scene.setPointer(-0.8, 0.1);
+    await beat(430);
+    scene.setPointer(0.8, 0.22);
+    await beat(470);
+    // found you: the real pointer if it has moved, otherwise straight ahead
+    scene.setPointer(P.moved ? (P.x / innerWidth) * 2 - 1 : 0, P.moved ? -(P.y / innerHeight) * 2 + 1 : 0);
+    await beat(360);
+    scene.blink();
+    await beat(240);
+    finish();
+  } catch (e) {
+    if (e !== finish) throw e;
+  }
+}
+opening();
