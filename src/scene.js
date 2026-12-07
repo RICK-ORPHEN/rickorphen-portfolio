@@ -271,14 +271,16 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     }
     return new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
   };
+  // One orbit for all ten objects. Its radius is worked out every frame from how far the chrome is bulging,
+  // so an object can never cut into the eye; its plane is chosen so the near side passes under the iris
+  // and flat enough to stay off the copy underneath.
   const rings = {
     b2b: Object.assign(ringOf(2.05), { userData: { r: 2.05, speed: 0.11 } }),
-    b2c: Object.assign(ringOf(2.8), { userData: { r: 2.8, speed: -0.075 } }),
+    b2c: Object.assign(new THREE.Group(), { userData: { r: 2.05, speed: 0.11 } }), // same circle; only the first draws the line
   };
-  // tilted so that the near side of each orbit passes under the iris, never across it
-  // …and flat enough that it stays clear of the copy underneath
-  rings.b2b.rotation.set(-1.0, 0, 0.12);
-  rings.b2c.rotation.set(-1.22, 0, -0.08);
+  const Z = new THREE.Vector3(0, 0, 1);
+  const N_LAND = new THREE.Vector3(0, 0.9, 0.436).normalize();
+  const N_PORT = N_LAND; // on a phone the orbit is wider than the screen: objects swing out of frame and come back, rather than crowd the eye or the copy
   rig.add(rings.b2b, rings.b2c);
 
   const mats = {
@@ -295,13 +297,16 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
   const seen = { b2b: 0, b2c: 0 };
   works.forEach((w, i) => {
     const mesh = makeSat(w.id, mats); // one recognisable object per work (src/sats.js)
-    const k = seen[w.group]++;
-    mesh.userData = { id: w.id, base: (k / perGroup[w.group]) * Math.PI * 2 + (w.group === 'b2c' ? 0.6 : 0), size: 0.4, grow: 0, gv: 0, spin: i * 1.3, i };
+    seen[w.group]++;
+    // how far the object reaches from its own centre, at scale 1 — the orbit keeps at least this much air around the eye
+    const reach = new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere());
+    mesh.userData = { id: w.id, base: (i / works.length) * Math.PI * 2, rad: reach.center.length() + reach.radius, grow: 0, gv: 0, spin: i * 1.3, i };
     rings[w.group].add(mesh);
     sats.push(mesh);
   });
 
   // ---------- eyelids: chrome shells hinged at the corners of the eye ----------
+  const maxRadOfSats = () => Math.max(...sats.map((m) => m.userData.rad));
   const LID_R = 0.676;
   const lidMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.09, envMapIntensity: 1.2, side: THREE.DoubleSide });
   const lids = new THREE.Group();
@@ -407,10 +412,14 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     pilotOn: false,
     stage: null, // where the hero layout leaves room for the eye, in screen px {x, y, d}
     ring: 1,
+    sat: 0.28, // size of an orbiting object, in eye radii
+    orbit: 0,
+    maxRad: 1.25,
     intro: 0, // 1 while the opening plays: the eye waits, large, in the middle of the screen
     introTo: 0,
     first: true,
   };
+  S.maxRad = maxRadOfSats();
   const eul = new THREE.Euler();
   const satQ = new THREE.Quaternion();
   const sac = new THREE.Vector3();
@@ -489,7 +498,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     U.time.value += dt * speed;
     const k = 1 - Math.exp(-dt * 4.5);
 
-    S.intro += (S.introTo - S.intro) * (1 - Math.exp(-dt * 3.2));
+    S.intro += (S.introTo - S.intro) * (1 - Math.exp(-dt * 2.3)); // an unhurried glide from the middle of the screen to its place
     const [kx, ky, ks0, kh, kt] = keyframe();
     const port = S.w / S.h < 0.82;
     const hero = S.zone < 1 ? 1 - S.zone : 0;
@@ -523,9 +532,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     eye.scale.setScalar(S.scale);
     rig.position.copy(eye.position);
     // on a phone the big eye would push the orbits off screen, so they stay tighter while the hero shows
-    const ringTo = lerp(port ? 0.6 : 0.7, 1, THREE.MathUtils.clamp(S.zone, 0, 1));
-    S.ring = lerp(S.ring, ringTo, k);
-    rig.scale.setScalar(S.scale * S.ring);
+    rig.scale.setScalar(S.scale);
 
     // the eye follows the pointer; with no pointer (touch, or an idle mouse) it looks around on its own
     // ---------- gaze ----------
@@ -638,21 +645,32 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     // dragging spins the objects along their orbits; the orbits themselves keep their tilt, so nothing swings in front of the eye
     rig.rotation.z = Math.sin(U.time.value * 0.21) * 0.08 * (0.3 + n);
     const t = U.time.value;
+    // the orbit's radius, in eye radii: the furthest the chrome can reach right now (bulges, spikes, the eyeball itself),
+    // plus the biggest object's own reach, plus a little air
+    S.sat = port ? 0.21 : 0.28;
+    const blobMax = Math.max(1.16, 1 + 0.88 * U.amp.value + 0.85 * U.spike.value);
+    const orbitTo = blobMax + S.maxRad * S.sat + 0.1;
+    S.orbit = S.orbit ? lerp(S.orbit, orbitTo, 1 - Math.exp(-dt * 6)) : orbitTo;
     for (const key in rings) {
-      const ud = rings[key].userData;
-      rings[key].getWorldQuaternion((ud.inv ||= new THREE.Quaternion())).invert();
+      const ring = rings[key];
+      const ud = ring.userData;
+      ring.quaternion.setFromUnitVectors(Z, port ? N_PORT : N_LAND);
+      ring.scale.setScalar(S.orbit / ud.r);
+      ring.getWorldQuaternion((ud.inv ||= new THREE.Quaternion())).invert();
     }
     for (const m of sats) {
       const ring = m.parent;
       const d = m.userData;
-      const a = d.base + t * ring.userData.speed * 2.2 + S.spin * Math.sign(ring.userData.speed);
-      // steady orbits at rest; the wobble belongs to the dial
-      const r = ring.userData.r * (1 + 0.22 * n * n * Math.sin(3 * a + d.i));
-      m.position.set(Math.cos(a) * r, Math.sin(a) * r, n * n * 0.55 * Math.sin(t * 1.3 + d.i * 1.7));
+      const a = d.base + t * ring.userData.speed * 2.2 + S.spin;
       // a spring, so a touched object swells with a small overshoot
       d.gv += (((S.hi === d.id ? 1 : 0) - d.grow) * 120 - d.gv * 14) * dt;
       d.grow += d.gv * dt;
-      m.scale.setScalar(d.size * (1 + d.grow * 1.0));
+      const grown = Math.max(0, d.grow);
+      const local = ring.userData.r / S.orbit; // one eye radius, in the ring's own units
+      // steady at rest; the dial makes it wander — outward only, and a swollen object steps back by as much as it grew
+      const r = ring.userData.r + (0.3 * n * n * (0.5 + 0.5 * Math.sin(3 * a + d.i)) + grown * d.rad * S.sat) * local;
+      m.position.set(Math.cos(a) * r, Math.sin(a) * r, n * n * 0.55 * Math.sin(t * 1.3 + d.i * 1.7));
+      m.scale.setScalar(S.sat * (1 + d.grow) * local);
       // stay upright and turn slowly so the shape reads; the dial makes them tumble
       d.spin += dt * (0.24 * (1 - 0.75 * Math.min(1, Math.max(0, d.grow))) + n * n * 1.6); // a slow turntable; it nearly stops to be looked at
       eul.set(0.3 + Math.sin(t * 0.5 + d.i) * 0.07 + n * n * Math.sin(t * 1.9 + d.i) * 1.1, d.spin, Math.sin(t * 0.4 + d.i * 2) * 0.05 + n * n * Math.sin(t * 1.3 + d.i) * 0.8);
@@ -706,7 +724,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
         m.getWorldPosition(tmp);
         tmp.project(camera);
         const d = Math.hypot(cx - (tmp.x * 0.5 + 0.5) * S.w, cy - (-tmp.y * 0.5 + 0.5) * S.h);
-        const r = Math.max(24, m.userData.size * S.scale * S.ring * 1.3 * px);
+        const r = Math.max(24, m.userData.rad * S.sat * S.scale * 0.95 * px);
         if (d < r && d < bd) { bd = d; best = m.userData.id; }
       }
       return best;
@@ -720,6 +738,13 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     setPilot(on) { S.pilotOn = on; },
     onLabels(fn) { S.onLabels = fn; },
     onBlink(fn) { S.onBlink = fn; },
+    // for checking: the nearest any object comes to the chrome, in eye radii (must stay above zero)
+    clearance() {
+      const blobMax = Math.max(1.16, 1 + 0.88 * U.amp.value + 0.85 * U.spike.value);
+      let min = 1e9;
+      for (const m of sats) { m.getWorldPosition(tmp); const d = tmp.distanceTo(eye.position) / S.scale - m.userData.rad * S.sat * (1 + Math.max(0, m.userData.grow)) - blobMax; if (d < min) min = d; }
+      return min;
+    },
     _debug() { return { near: S.near, flash: S.flash, base: S.pupilBase, pupil: EU.uPupil.value, px: S.pointer.x, py: S.pointer.y, fix: G.fix.toArray(), aim: aim.toArray(), eye: U.eye.value.toArray(), pos: eye.position.toArray(), scale: S.scale, scrollV: S.scrollV, w: S.w, h: S.h }; },
     setSats(on) { rig.visible = on; }, // the share card is taken without the orbit
     setTheme(theme) {

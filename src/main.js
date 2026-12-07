@@ -788,7 +788,7 @@ async function opening() {
   }
   await Promise.race([sceneReady, wait(2500)]); // slow line: open anyway, the eye joins when it arrives
   await Promise.race([document.fonts ? document.fonts.ready : null, wait(450)]);
-  if (!root.classList.contains('intro')) return; // the 6-second safety in index.html got there first
+  if (!root.classList.contains('intro')) return; // the 8-second safety in index.html got there first
   let quick = false;
   try {
     quick = !!sessionStorage.getItem('ro-seen');
@@ -822,35 +822,40 @@ async function opening() {
     await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), wait(250)]);
     await beat(60);
     root.classList.add('intro-open');
-    if (quick || !scene) {
-      await beat(520);
+    if (!scene) {
+      await beat(1150); // no 3D: just let the lids finish parting
       return finish();
     }
-    await beat(420);
+    // The opening takes its time: the eye opens while the page's lids are still parting, looks about, finds you, blinks —
+    // and only when that blink is over does the page arrive. A return visit in the same session skips the looking about.
+    await beat(quick ? 480 : 620);
     const t0 = performance.now();
     await Promise.race([
       new Promise((res) => {
         const open = (now) => {
-          const a = Math.min(1, (now - t0) / 420);
+          const a = Math.min(1, (now - t0) / 520);
           if (!done) scene.holdLid(1 - easeIO(a));
           a < 1 && !done ? requestAnimationFrame(open) : res();
         };
         requestAnimationFrame(open);
       }),
-      wait(700),
+      wait(900),
     ]);
     if (done) return;
     scene.holdLid(null);
-    await beat(120);
-    scene.setPointer(-0.8, 0.1);
-    await beat(320);
-    scene.setPointer(0.8, 0.22);
-    await beat(340);
+    if (quick) await beat(240);
+    else {
+      await beat(260);
+      scene.setPointer(-0.8, 0.1);
+      await beat(460);
+      scene.setPointer(0.8, 0.22);
+      await beat(520);
+    }
     // found you: the real pointer if it has moved, otherwise straight ahead
     scene.setPointer(P.moved ? (P.x / innerWidth) * 2 - 1 : 0, P.moved ? -(P.y / innerHeight) * 2 + 1 : 0);
-    await beat(240);
+    await beat(quick ? 420 : 560);
     scene.blink();
-    await beat(160);
+    await beat(420);
     finish();
   } catch (e) {
     if (e !== finish) throw e;
