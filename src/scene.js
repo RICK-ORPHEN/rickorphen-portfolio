@@ -279,9 +279,10 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
   rig.add(rings.b2b, rings.b2c);
 
   const mats = {
-    ink: new THREE.MeshBasicMaterial({ color: ink }),
-    red: new THREE.MeshStandardMaterial({ color: new THREE.Color(RED), roughness: 0.35, metalness: 0 }),
-    cobalt: new THREE.MeshStandardMaterial({ color: new THREE.Color(COBALT), roughness: 0.35, metalness: 0 }),
+    // enamel: colour under a clear glaze, so the small objects catch the studio lights like the chrome does
+    ink: new THREE.MeshPhysicalMaterial({ color: ink, roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    red: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(RED), roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    cobalt: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(COBALT), roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
     chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 1 }),
     paper: new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.7, metalness: 0 }),
   };
@@ -604,6 +605,13 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     setZone(v) { S.zone = v; },
     setStage(st) { S.stage = st; },
     setIntro(v, now = false) { S.introTo = v; if (now) S.intro = v; },
+    satScreen(id) {
+      const m = sats.find((s) => s.userData.id === id);
+      if (!m) return null;
+      m.getWorldPosition(tmp);
+      tmp.project(camera);
+      return { x: (tmp.x * 0.5 + 0.5) * S.w, y: (-tmp.y * 0.5 + 0.5) * S.h };
+    },
     hitSat(cx, cy) {
       let best = null;
       let bd = 1e9;
@@ -629,7 +637,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     setTheme(theme) {
       ink.set(theme === 'void' ? PAPER : '#000000');
       // materials copy their colour on construction, so update each one
-      for (const m of [lineMat, mats.ink]) m.color.copy(ink);
+      for (const m of [lineMat, mats.ink, mats.ink.userData.both]) m?.color.copy(ink);
       S.pupilBase = theme === 'void' ? 0.55 : 0.34; // the pupil opens in the dark
     },
     eyeScreen() {

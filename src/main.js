@@ -497,6 +497,7 @@ dial.addEventListener('input', () => (jolt = true));
 const tPupil = $('#t-pupil');
 const tGaze = $('#t-gaze');
 const tTime = $('#t-time');
+const tTime2 = $('#t-time2'); // the same count, once more, at the very end of the page
 const t0 = performance.now();
 const sgn = (v) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
 function drawTele() {
@@ -505,7 +506,7 @@ function drawTele() {
   tPupil.textContent = `${(2 + g.pupil * 7).toFixed(1)} mm`;
   tGaze.textContent = `${sgn(g.x)} / ${sgn(g.y)}`;
   const s = Math.floor((performance.now() - t0) / 1000);
-  tTime.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  tTime.textContent = tTime2.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
 /* ---------- frame loop ---------- */
@@ -542,8 +543,29 @@ function stageNow() {
   return { x: s.left + s.width / 2, y: s.top + s.height * 0.5, d: (s.height / 0.84) * 1.16 };
 }
 
+const progEl = $('.prog');
+const navLinks = { 1: $('.bar nav a[href="#works"]'), 2: $('.bar nav a[href="#about"]'), 3: $('.bar nav a[href="#career"]'), 4: $('.bar nav a[href="#contact"]') };
+let navOn = 0;
+let progLast = -1;
+function wayfinding() {
+  // a red line under the bar for how far down the page we are, and a dot under the section we are in
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+  if (Math.abs(p - progLast) > 0.0005) {
+    progLast = p;
+    progEl.style.transform = `scaleX(${p.toFixed(4)})`;
+  }
+  const idx = zone < 0.5 ? 0 : Math.min(4, Math.round(zone));
+  if (idx !== navOn) {
+    navLinks[navOn]?.classList.remove('on');
+    navLinks[idx]?.classList.add('on');
+    navOn = idx;
+  }
+}
+
 function loop(now) {
   zone = zoneNow();
+  wayfinding();
   scene?.setZone(zone);
   scene?.setStage(stageNow());
   if (!sheet.open) scene?.frame(now); // nothing of the 3D is visible behind a full-screen sheet
@@ -732,7 +754,7 @@ async function opening() {
       await beat(520);
       return finish();
     }
-    await beat(640);
+    await beat(560);
     const t0 = performance.now();
     await new Promise((res) => {
       const open = (now) => {
@@ -746,12 +768,12 @@ async function opening() {
     scene.holdLid(null);
     await beat(200);
     scene.setPointer(-0.8, 0.1);
-    await beat(430);
+    await beat(380);
     scene.setPointer(0.8, 0.22);
-    await beat(470);
+    await beat(400);
     // found you: the real pointer if it has moved, otherwise straight ahead
     scene.setPointer(P.moved ? (P.x / innerWidth) * 2 - 1 : 0, P.moved ? -(P.y / innerHeight) * 2 + 1 : 0);
-    await beat(360);
+    await beat(300);
     scene.blink();
     await beat(240);
     finish();

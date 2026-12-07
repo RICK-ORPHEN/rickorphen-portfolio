@@ -554,3 +554,12 @@ h2 { font-family: var(--display); font-weight: 800; line-height: 1.12; letter-sp
 /* while the lids are still shut (the 3D is on its way), a single red pupil waits in the dark */
 .intro body::before { content: ''; position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); z-index: 91; animation: pulse 1.2s ease-in-out infinite; }
 .intro.intro-open body::before { opacity: 0; transition: opacity 0.25s linear; }
+
+/* ---------- wayfinding: progress under the bar, a dot under the current section, the count at the end ---------- */
+.prog { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--red); transform-origin: left center; transform: scaleX(0); pointer-events: none; }
+.bar nav a.on::after { transform: translateX(-50%) scale(1); }
+.foot-tele b { font-family: var(--display); font-weight: 500; font-size: 1.05rem; font-variant-numeric: tabular-nums; margin-left: 0.4rem; }
+@media (min-width: 761px) { .hero-who strong { font-size: clamp(1.6rem, 3vw, 2.9rem); } }
+@media (max-width: 760px) { .nav-cv { display: none; } }
+.og .prog { display: none; }
+@media (min-width: 1200px) { .hints .hero-hint { white-space: nowrap; } }

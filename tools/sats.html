@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- 軌道の物体を 1 枚に並べて確かめる開発用ページ。`npx vite` を動かして /tools/sats.html を開く。本番のビルドには入らない。 -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <title>sats</title>
+  <style>html, body { margin: 0; background: #d9dad6; } canvas { display: block; width: 100vw; height: 100vh; }</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { makeSat } from '/src/sats.js';
+    const ids = ['cockpit', 'opdocs', 'studio', 'keyless', 'corp', 'movie', 'shintaku', 'body', 'jibungoto', 'academy'];
+    const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: true });
+    renderer.setPixelRatio(2);
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setClearColor('#d9dad6');
+    const scene = new THREE.Scene();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.02).texture;
+    const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+    cam.position.set(0, 0, 17);
+    const ink = new THREE.Color('#000');
+    const mats = {
+      ink: new THREE.MeshPhysicalMaterial({ color: ink, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08 }),
+      red: new THREE.MeshPhysicalMaterial({ color: '#f0231c', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
+      cobalt: new THREE.MeshPhysicalMaterial({ color: '#1b2ce0', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
+      chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 1 }),
+      paper: new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.7 }),
+    };
+    const yaw = Number(new URLSearchParams(location.search).get('yaw') ?? 0.55);
+    ids.forEach((id, i) => {
+      const g = makeSat(id, mats);
+      g.position.set((i % 5 - 2) * 2.9, i < 5 ? 1.7 : -1.7, 0);
+      g.rotation.set(0.32, yaw, 0);
+      scene.add(g);
+    });
+    renderer.render(scene, cam);
+    window.done = true;
+  </script>
+</body>
+</html>

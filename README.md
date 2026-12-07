@@ -20,3 +20,5 @@ npm install
 npm run dev     # 手元で確認
 npm run build   # dist/ に出力（Vercel はこれを実行する）
 ```
+
+`vercel.json` は本番の別名 `rickorphen-portfolio.vercel.app` だけを rickorphen.com へ転送する。ブランチごとのプレビュー URL は転送しないので、本番に出す前に実機で確かめられる。
