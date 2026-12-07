@@ -789,11 +789,8 @@ async function opening() {
   await Promise.race([sceneReady, wait(2500)]); // slow line: open anyway, the eye joins when it arrives
   await Promise.race([document.fonts ? document.fonts.ready : null, wait(450)]);
   if (!root.classList.contains('intro')) return; // the 10-second safety in index.html got there first
-  let quick = false;
-  try {
-    quick = !!sessionStorage.getItem('ro-seen');
-    sessionStorage.setItem('ro-seen', '1');
-  } catch (e) { /* private mode: play the full opening */ }
+  // The whole scene plays on every load — the fright is the point, and anyone in a hurry can skip it.
+  const quick = false;
 
   let done = false;
   const skipOn = ['wheel', 'touchmove', 'keydown', 'pointerdown']; // anyone in a hurry can scroll, tap or press a key to skip it
@@ -828,7 +825,6 @@ async function opening() {
     }
     // The opening is a small scene: the eye wakes up half asleep, blinks twice, checks left and right,
     // finds you — and gets a fright. Then it blinks once more and the page arrives.
-    // A return visit in the same session keeps the waking and the two blinks, and skips the rest.
     const lidTo = (from, to, ms) =>
       Promise.race([
         new Promise((res) => {
