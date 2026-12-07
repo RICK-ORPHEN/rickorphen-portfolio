@@ -464,9 +464,19 @@ function zoneNow() {
 }
 
 let tick = 0;
+/* on a phone the eye fills the room the hero layout leaves for it (.hero-stage) */
+const stageEl = $('.hero-stage');
+function stageNow() {
+  if (innerWidth / innerHeight >= 0.82) return null;
+  const b = stageEl.getBoundingClientRect();
+  if (b.height < 40) return null;
+  return { x: b.left + b.width / 2, y: b.top + b.height / 2, d: Math.min(b.width, b.height) };
+}
+
 function loop(now) {
   zone = zoneNow();
   scene?.setZone(zone);
+  scene?.setStage(stageNow());
   if (!sheet.open && !career.open) scene?.frame(now); // nothing of the 3D is visible behind a full-screen sheet
 
   const t = now / 1000;
