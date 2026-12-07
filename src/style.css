@@ -474,7 +474,7 @@ h2 { font-family: var(--display); font-weight: 800; line-height: 1.12; letter-sp
 .labels span::before { left: 4px; }
 
 /* ---------- the eye is the O of ORPHEN ---------- */
-.hero { overflow-x: clip; } /* letters that drift past the edge at a high dial must not widen the page */
+main, .hero { overflow-x: clip; } /* letters and work names that drift past the edge at a high dial must not widen the page */
 .hero-title .o-slot { color: transparent; width: 1.2em; }
 @media (min-width: 761px) { .hero-title .line-a { align-self: flex-end; } }
 .no-webgl .hero-title .o-slot { color: inherit; width: auto; }
