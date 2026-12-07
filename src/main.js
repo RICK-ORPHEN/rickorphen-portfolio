@@ -94,6 +94,10 @@ Object.entries(groups).forEach(([key, g]) => {
       <span class="row-sigil">${sigil(w.id)}</span>
       <span class="row-name" data-scramble aria-hidden="true" style="--off:${OFF[i % OFF.length]}">${w.name}</span>
       <span class="row-kind" aria-hidden="true"><b class="row-lead">${w.lead}</b><span>${w.kind}</span></span>
+      <span class="row-more" aria-hidden="true">
+        ${w.num ? `<span class="row-num"><b>${w.num[0]}</b><span>${w.num[1]}</span><em>${w.num[2]}</em></span>` : `<span class="row-num lead-only"><em>${w.lead}</em></span>`}
+        ${w.flow ? `<span class="chips">${w.flow.map((s) => `<span>${s}</span>`).join('')}</span>` : ''}
+      </span>
     </button>`;
     ul.append(li);
   });
@@ -240,7 +244,7 @@ function fill(i) {
   $('#sheet-lead').textContent = w.lead;
   $('#sheet-body').textContent = w.body;
   $('#sheet-flow').innerHTML =
-    (w.num ? `<p class="sheet-num"><b>${w.num[0]}</b><span>${w.num[1]}</span><em>${w.num[2]}</em></p>` : '') +
+    (w.num && !w.cases ? `<p class="sheet-num"><b>${w.num[0]}</b><span>${w.num[1]}</span><em>${w.num[2]}</em></p>` : '') +
     (w.flow ? `<ol class="flow" aria-label="流れ">${w.flow.map((s) => `<li>${s}</li>`).join('')}</ol>` : '');
   $('#sheet-facts').innerHTML = w.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const act = $('#sheet-actions');
@@ -342,7 +346,7 @@ $$('.row').forEach((row) => {
   };
   const off = () => {
     rowHi = null;
-    scene?.highlight(null);
+    scene?.highlight(actRow && actRow !== row ? actRow.dataset.id : null);
     thumb.classList.remove('on');
   };
   row.addEventListener('pointerenter', on);
@@ -543,6 +547,29 @@ function stageNow() {
   return { x: s.left + s.width / 2, y: s.top + s.height * 0.5, d: (s.height / 0.84) * 1.16 };
 }
 
+/* works: one row is always "being read" — the hovered one, or else the one nearest the reading line as the list scrolls */
+const rowEls = $$('.row');
+let actRow = null;
+function readingRow() {
+  let pick = null;
+  if (zone > 0.55 && zone < 1.95) {
+    const line = innerHeight * 0.46;
+    let best = innerHeight * 0.32; // only rows near the line count
+    for (const r of rowEls) {
+      const b = r.getBoundingClientRect();
+      if (b.bottom < 0 || b.top > innerHeight) continue;
+      const d = Math.abs((b.top + b.bottom) / 2 - line) - (r === actRow ? 28 : 0); // a little stickiness, so it doesn't flicker between two
+      if (d < best) { best = d; pick = r; }
+    }
+  }
+  if (rowHi) pick = rowEls.find((r) => r.dataset.id === rowHi) || pick;
+  if (pick === actRow) return;
+  actRow?.classList.remove('act');
+  pick?.classList.add('act');
+  actRow = pick;
+  if (!hoverSat) scene?.highlight(pick ? pick.dataset.id : null); // its object swells in orbit
+}
+
 const progEl = $('.prog');
 const navLinks = { 1: $('.bar nav a[href="#works"]'), 2: $('.bar nav a[href="#about"]'), 3: $('.bar nav a[href="#career"]'), 4: $('.bar nav a[href="#contact"]') };
 let navOn = 0;
@@ -566,6 +593,7 @@ function wayfinding() {
 function loop(now) {
   zone = zoneNow();
   wayfinding();
+  if (tick % 4 === 0) readingRow();
   scene?.setZone(zone);
   scene?.setStage(stageNow());
   if (!sheet.open) scene?.frame(now); // nothing of the 3D is visible behind a full-screen sheet

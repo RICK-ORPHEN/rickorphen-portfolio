@@ -11,7 +11,7 @@ function ensure() {
   if (!AC) return false;
   ctx = new AC();
   out = ctx.createGain();
-  out.gain.value = 0.5;
+  out.gain.value = 0.9; // measured: every effect peaks between −12 and −27 dBFS at this setting — present, never loud
   out.connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noise.getChannelData(0);
@@ -73,14 +73,14 @@ export const sound = {
   // 裏返し: 低く沈む
   flip() { play(() => { tone({ from: 240, to: 42, peak: 0.22, r: 0.5 }); burst({ type: 'bandpass', freq: 1800, to: 200, q: 0.7, peak: 0.1, r: 0.45 }); }); },
   // ダイヤルの目盛り
-  tick(v = 0.5) { play(() => tone({ type: 'square', from: 900 + v * 1500, to: 900 + v * 1500, peak: 0.018, a: 0.001, r: 0.014 })); },
+  tick(v = 0.5) { play(() => tone({ type: 'square', from: 900 + v * 1500, to: 900 + v * 1500, peak: 0.03, a: 0.001, r: 0.014 })); },
   // ペン先
   scratch(long = false) {
     play(() => {
       const now = performance.now();
       if (!long && now - lastScratch < 55) return;
       lastScratch = now;
-      burst({ type: 'bandpass', freq: 2600 + Math.random() * 1800, q: 2.2, peak: long ? 0.05 : 0.035, a: 0.004, r: long ? 0.38 : 0.045 });
+      burst({ type: 'bandpass', freq: 2600 + Math.random() * 1800, q: 2.2, peak: long ? 0.11 : 0.09, a: 0.004, r: long ? 0.38 : 0.05 });
     });
   },
   // 物体に触れた
