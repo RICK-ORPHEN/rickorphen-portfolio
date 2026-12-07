@@ -555,8 +555,13 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     // scrolling pulls the gaze the way the page is going
     S.scrollV *= Math.exp(-dt * 5);
     aim.y -= S.scrollV;
-    if (aim.z < 0.5) aim.z = 0.5; // the iris never rolls out of sight
     aim.normalize();
+    // how far it may turn: a long way to follow the pointer, less when it is only looking around — the iris stays in view
+    const maxA = steered ? 0.95 : 0.6;
+    if (aim.z < Math.cos(maxA)) {
+      const s = Math.sin(maxA) / (Math.hypot(aim.x, aim.y) || 1);
+      aim.set(aim.x * s, aim.y * s, Math.cos(maxA));
+    }
 
     if (reducedMotion) G.fix.lerp(aim, 1 - Math.exp(-dt * 4)).normalize();
     else if (G.p >= 0) {
