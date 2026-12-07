@@ -451,3 +451,174 @@ h2 { font-family: var(--display); font-weight: 800; line-height: 1.12; letter-sp
   .tele { padding-top: 0.5rem; }
   .tele .t-sub { display: none; }
 }
+
+/* =====================================================================
+   2026-12 — the opening, the eye as a letter, the dial as the spine,
+   the résumé in the page, objects in orbit
+   ===================================================================== */
+:root { --sheet: #f3f3ee; }
+[data-theme='void'] { --sheet: #0c0c0c; }
+
+/* ---------- opening: closed lids → the eye wakes → the page arrives ---------- */
+.intro .lid { transform: scaleY(1); transition: none; }
+.intro.intro-open .lid { transform: scaleY(0); transition: transform 0.9s cubic-bezier(0.76, 0, 0.24, 1); }
+.bar { transition: background-color 0.2s linear, translate 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s; }
+.intro .bar { translate: 0 -105%; transition: none; }
+.hero-title .ch { transition: opacity 0.45s linear, translate 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: calc(var(--i, 0) * 40ms + 60ms); }
+.intro .hero-title .ch { opacity: 0; translate: 0 0.28em; transition: none; }
+.hero-foot > * { transition: opacity 0.6s linear 0.5s, translate 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s; }
+.intro .hero-foot > * { opacity: 0; translate: 0 1.25rem; transition: none; }
+.bars { transition: opacity 0.9s linear 0.5s; }
+.intro .bars { opacity: 0; transition: none; }
+.labels span { font-size: 0.74rem; letter-spacing: 0.02em; background: var(--paper); padding: 0.3rem 0.5rem 0.3rem 18px; border-radius: 2px; }
+.labels span::before { left: 4px; }
+
+/* ---------- the eye is the O of ORPHEN ---------- */
+main, .hero { overflow-x: clip; } /* letters and work names that drift past the edge at a high dial must not widen the page */
+.hero-title .o-slot { color: transparent; width: 1.2em; }
+@media (min-width: 761px) { .hero-title .line-a { align-self: flex-end; } }
+.no-webgl .hero-title .o-slot { color: inherit; width: auto; }
+
+/* ---------- hints: every trick is one tap away ---------- */
+.hints { justify-self: end; display: grid; }
+.hints .hero-hint { justify-self: start; padding: 0.3rem 0; }
+#hint-dial .hint-dot, #hint-sound .hint-dot { animation: none; background: none; box-shadow: inset 0 0 0 1.5px var(--ink); }
+#hint-dial:hover .hint-dot, #hint-sound:hover .hint-dot { box-shadow: inset 0 0 0 1.5px var(--red); }
+#hint-sound[aria-pressed='true'] .hint-dot { background: var(--red); box-shadow: none; animation: pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #hint-dial { display: none; } }
+
+/* ---------- the dial as the spine: at 80 and up, the pilot's pen gets at the headlines ---------- */
+.inkable { background-image: linear-gradient(var(--pen), var(--pen)), linear-gradient(var(--pen), var(--pen)); background-repeat: no-repeat; background-position: 0 44%, 0 60%; background-size: 0 2px, 0 1.5px; transition: background-size 0.45s ease-out, color 0.3s linear; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.honest .inkable { background-size: 100% 2px, 100% 1.5px; color: color-mix(in srgb, var(--ink) 50%, transparent); }
+.pen-note { display: block; font-size: 1.3em; line-height: 1.5; opacity: 0; max-height: 0; overflow: hidden; transform: rotate(-1.2deg); transform-origin: left center; transition: opacity 0.3s linear 0.2s, max-height 0.4s ease; }
+.honest .pen-note { opacity: 1; max-height: 5em; }
+.about-note { width: 100%; text-align: right; font-size: clamp(1.4rem, 2.6vw, 2.2rem); transform-origin: right center; }
+.contact .pen-note { font-size: clamp(1.4rem, 2.4vw, 2rem); }
+/* at 0, the official version: no stripes, no scribbles */
+.sane .cv .pen, .sane .cv-memo, .sane .cv-runner { visibility: hidden; }
+.sane .cv s.struck { background-size: 0 2px, 0 1.5px; color: inherit; }
+.sane .cv-photo.hit { transform: none; }
+.sane .cv-photo.hit svg { opacity: 0; }
+
+/* ---------- career: a sheet of paper lying in the page ---------- */
+.career { position: relative; z-index: 3; padding: clamp(4rem, 12vh, 8rem) var(--pad); }
+.career .cv-wrap { --paper: var(--sheet); background: var(--sheet); border: 1px solid var(--ink); box-shadow: 12px 12px 0 color-mix(in srgb, var(--ink) 14%, transparent); padding: clamp(2rem, 5vw, 4rem) calc(clamp(1.25rem, 4vw, 3.5rem) + clamp(3.5rem, 9vw, 7rem)) 3rem clamp(1.25rem, 4vw, 3.5rem); }
+.about-body a.btn { display: inline-flex; }
+
+/* ---------- works: a line of its own for each, arriving as it is reached ---------- */
+.row-kind { max-width: 19em; }
+.row-lead { display: block; font-family: var(--display); font-weight: 800; font-size: 1.05rem; line-height: 1.45; letter-spacing: 0.02em; }
+#work-groups li { opacity: 0; translate: 0 1.6rem; transition: opacity 0.5s linear, translate 0.75s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: calc(var(--k, 0) * 35ms); }
+#work-groups li.in { opacity: 1; translate: 0 0; }
+.group-head { border-bottom-color: transparent; background: linear-gradient(var(--ink), var(--ink)) left bottom / 0 1px no-repeat; transition: background-size 1s cubic-bezier(0.7, 0, 0.2, 1); }
+.group-head.in { background-size: 100% 1px; }
+
+/* ---------- sheet: the number and the three steps ---------- */
+.sheet-flow:empty { display: none; }
+.sheet-flow { margin-top: 1.5rem; max-width: 40em; }
+.sheet-num { display: flex; align-items: baseline; gap: 0.4rem; }
+.sheet-num b { font-family: var(--display); font-weight: 500; font-size: clamp(4.5rem, 9vw, 7.5rem); line-height: 0.85; color: var(--red); font-variant-numeric: lining-nums; }
+.sheet-num span { font-family: var(--display); font-weight: 800; font-size: 1.6rem; }
+.sheet-num em { font-style: normal; font-weight: 700; font-size: 0.9rem; margin-left: 0.75rem; }
+.flow { list-style: none; counter-reset: f; display: flex; flex-wrap: wrap; gap: 0.6rem 0; margin: 1rem 0 0; padding: 0; }
+.flow li { counter-increment: f; position: relative; display: flex; align-items: center; font-weight: 700; font-size: 0.92rem; line-height: 1.4; border: 1px solid var(--ink); border-radius: 999px; padding: 0.35rem 0.95rem 0.35rem 0.4rem; background: var(--paper); }
+.flow li::before { content: counter(f); flex: none; display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--ink); color: var(--paper); font-family: var(--display); font-size: 0.9rem; margin-right: 0.5rem; }
+.flow li + li { margin-left: 1.5rem; }
+.flow li + li::after { content: ''; position: absolute; left: -1.5rem; top: 50%; width: 1.5rem; height: 1px; background: var(--ink); }
+
+@media (max-width: 760px) {
+  .hints { justify-self: start; }
+  .row-lead { display: none; }
+  .about-note { text-align: left; transform-origin: left center; }
+  .career { padding-left: 0.6rem; padding-right: 0.6rem; }
+  .career .cv-wrap { padding: 1.75rem 1rem 2rem; box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+  .flow { flex-direction: column; align-items: flex-start; gap: 0; }
+  .flow li + li { margin-left: 0; margin-top: 0.9rem; }
+  .flow li + li::after { left: 1.15rem; top: -0.9rem; width: 1px; height: 0.9rem; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .hero-title .o-slot { color: inherit; width: auto; }
+  .hints .hero-hint { padding: 0.2rem 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #work-groups li, .group-head, .hero-title .ch, .hero-foot > *, .bar { transition: none; }
+}
+
+/* ---------- share card (tools/og.py photographs /?og at 1200×630) ---------- */
+.og { --bar-h: 0rem; }
+.og .hero { padding-top: 2.6rem; padding-bottom: 2.4rem; }
+.og .hero-title { font-size: 18.2vw; margin-top: 0; }
+.og .hero-foot { display: block; }
+.og .hero-who strong { font-size: 3.6rem; white-space: nowrap; }
+.og .bar, .og .hero-say, .og .hints, .og .tele, .og .labels, .og .pet, .og .boy, .og .say { display: none !important; }
+/* while the lids are still shut (the 3D is on its way), a single red pupil waits in the dark */
+.intro body::before { content: ''; position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); z-index: 91; animation: pulse 1.2s ease-in-out infinite; }
+.intro.intro-open body::before { opacity: 0; transition: opacity 0.25s linear; }
+
+/* ---------- wayfinding: progress under the bar, a dot under the current section, the count at the end ---------- */
+.prog { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--red); transform-origin: left center; transform: scaleX(0); pointer-events: none; }
+.bar nav a.on::after { transform: translateX(-50%) scale(1); }
+.foot-tele b { font-family: var(--display); font-weight: 500; font-size: 1.05rem; font-variant-numeric: tabular-nums; margin-left: 0.4rem; }
+@media (min-width: 761px) { .hero-who strong { font-size: clamp(1.6rem, 3vw, 2.9rem); } }
+@media (max-width: 760px) { .nav-cv { display: none; } }
+.og .prog { display: none; }
+/* hero foot: wide screens put the three hints in their own column; narrower desktops lay them in a row underneath */
+@media (min-width: 761px) {
+  .hero-foot { grid-template-columns: auto minmax(0, 1fr); }
+  .hints { grid-column: 1 / -1; justify-self: start; display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+  .hints .hero-hint { white-space: nowrap; }
+  .hero-say { max-width: 32rem; }
+}
+@media (min-width: 1200px) {
+  .hero-foot { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .hints { grid-column: auto; justify-self: end; display: grid; gap: 0; }
+}
+/* tablets held upright: the same idea as the phone — the eye takes the middle of the screen */
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+  .hero { justify-content: flex-start; }
+  .hero-title { font-size: 17.2vw; margin-top: 0; }
+  .hero-title .line-a { align-self: flex-start; }
+  .hero-title .o-slot { color: inherit; width: auto; }
+  .hero-stage { display: block; flex: 1 1 auto; min-height: min(72vw, 46svh); margin: -3.5rem 0 0; }
+  br.sp { display: inline; }
+  .hero-foot { grid-template-columns: 1fr; gap: 0.9rem; }
+  .hero-who strong { font-size: clamp(3rem, 8.4vw, 4.8rem); line-height: 1.16; }
+  .hero-who .hl { color: var(--red); }
+}
+
+/* ---------- works: every row carries its number and its three steps; the row being read lights up ---------- */
+.row { row-gap: 0.15rem; }
+.row-more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; padding: 0 0 0.35rem; opacity: 0.42; transition: opacity 0.3s linear; }
+.row.act .row-more, .row:hover .row-more, .row:focus-visible .row-more { opacity: 1; }
+.row-num { display: inline-flex; align-items: baseline; gap: 0.3rem; }
+.row-num b { font-family: var(--display); font-weight: 500; font-size: clamp(1.9rem, 3vw, 2.9rem); line-height: 1; font-variant-numeric: lining-nums; transition: color 0.3s linear; }
+.row.act .row-num b, .row:hover .row-num b { color: var(--red); }
+.row-num > span { font-family: var(--display); font-weight: 800; font-size: 1.05rem; }
+.row-num em { font-style: normal; font-weight: 700; font-size: 0.82rem; margin-left: 0.45rem; }
+.chips { display: inline-flex; flex-wrap: wrap; counter-reset: c; gap: 0.4rem 0; }
+.chips > span { counter-increment: c; position: relative; display: inline-flex; align-items: center; font-weight: 700; font-size: 0.8rem; line-height: 1.3; border: 1px solid var(--ink); border-radius: 999px; padding: 0.22rem 0.75rem 0.22rem 0.3rem; background: var(--paper); }
+.chips > span::before { content: counter(c); flex: none; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--ink); color: var(--paper); font-family: var(--display); font-size: 0.78rem; margin-right: 0.4rem; }
+.chips > span + span { margin-left: 1.1rem; }
+.chips > span + span::after { content: ''; position: absolute; left: -1.1rem; top: 50%; width: 1.1rem; height: 1px; background: var(--ink); }
+/* the row being read: its outlined name fills in, as if the eye had just read it */
+.row.act .row-name { color: var(--ink); }
+.row .row-sigil { transition: scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.row.act .row-sigil { scale: 1.18; }
+@media (max-width: 760px) {
+  .row-more { grid-column: 2; gap: 0.4rem 0.9rem; padding: 0.35rem 0 0.2rem; }
+  .row-num b { font-size: 1.9rem; }
+  .chips > span { font-size: 0.74rem; padding-right: 0.6rem; }
+  .chips > span + span { margin-left: 0.7rem; }
+  .chips > span + span::after { left: -0.7rem; width: 0.7rem; }
+}
+@media (prefers-reduced-motion: reduce) { .row-more, .row .row-sigil { transition: none; } }
+.row-num { flex-wrap: wrap; }
+.row-num > span { white-space: nowrap; }
+.row-num.lead-only em { margin-left: 0; }
+@media (min-width: 761px) { .row-num.lead-only { display: none; } }
+@media (max-width: 760px) {
+  .row-num em { margin-left: 0.3rem; }
+  .chips { gap: 0.35rem; }
+  .chips > span + span { margin-left: 0; }
+  .chips > span + span::after { display: none; }
+}

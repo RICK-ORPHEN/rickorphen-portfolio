@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeSat } from './sats.js';
 
 const PAPER = '#d9dad6';
 const RED = '#f0231c';
@@ -80,17 +81,19 @@ const HALFTONE = {
     }`,
 };
 
-// [x, y, scale, halftone, terrain]
+// [x, y, scale, halftone, terrain] — hero, works, about, career, contact
 const KF_LAND = [
   [0.0, 0.0, 1.4, 0, 0.0],
   [4.2, -1.95, 0.72, 0, 0.0],
   [-2.7, 0.0, 1.65, 1, 0.1],
+  [4.75, 0.35, 1.5, 0, 0.0],
   [3.0, 0.75, 0.9, 0, 1.0],
 ];
 const KF_PORT = [
   [0.0, 0.4, 0.7, 0, 0.0],
   [1.05, -2.45, 0.3, 0, 0.0],
   [0.0, -2.0, 0.85, 1, 0.1],
+  [1.0, -2.55, 0.42, 0, 0.0],
   [0.85, -1.25, 0.36, 0, 1.0],
 ];
 
@@ -102,6 +105,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
   camera.position.set(0, 0, 9);
+  camera.updateMatrixWorld(); // the gaze projects points through this camera before the first render; without this the eye at the origin projects to NaN
 
   // A small photo studio for the chrome to reflect: grey walls, white softboxes, black flags.
   const studio = new THREE.Scene();
@@ -271,36 +275,27 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     b2b: Object.assign(ringOf(2.05), { userData: { r: 2.05, speed: 0.11 } }),
     b2c: Object.assign(ringOf(2.8), { userData: { r: 2.8, speed: -0.075 } }),
   };
-  rings.b2b.rotation.set(1.22, 0, 0.22);
-  rings.b2c.rotation.set(1.38, 0, -0.3);
+  // tilted so that the near side of each orbit passes under the iris, never across it
+  rings.b2b.rotation.set(-1.0, 0, 0.16);
+  rings.b2c.rotation.set(-1.06, 0, -0.2);
   rig.add(rings.b2b, rings.b2c);
 
   const mats = {
-    ink: new THREE.MeshBasicMaterial({ color: ink }),
-    red: new THREE.MeshStandardMaterial({ color: new THREE.Color(RED), roughness: 0.35, metalness: 0 }),
-    cobalt: new THREE.MeshStandardMaterial({ color: new THREE.Color(COBALT), roughness: 0.35, metalness: 0 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 1 }),
+    // enamel: colour under a clear glaze, so the small objects catch the studio lights like the chrome does
+    ink: new THREE.MeshPhysicalMaterial({ color: ink, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    red: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(RED), roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    cobalt: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(COBALT), roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.07, metalness: 1, envMapIntensity: 1.3 }),
+    paper: new THREE.MeshPhysicalMaterial({ color: 0xf4f4ef, roughness: 0.45, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+    satin: new THREE.MeshStandardMaterial({ color: 0xd9dcdf, roughness: 0.32, metalness: 1, envMapIntensity: 1.2 }), // brushed silver
   };
-  const shapes = [
-    () => new THREE.TorusKnotGeometry(0.6, 0.2, 96, 12),
-    () => new THREE.OctahedronGeometry(0.95),
-    () => new THREE.TorusGeometry(0.65, 0.26, 16, 48),
-    () => new THREE.ConeGeometry(0.75, 1.35, 4),
-    () => new THREE.BoxGeometry(1.05, 1.05, 1.05),
-    () => new THREE.IcosahedronGeometry(0.95, 0),
-    () => new THREE.CylinderGeometry(0.5, 0.5, 1.25, 28),
-    () => new THREE.TetrahedronGeometry(1.05),
-    () => new THREE.CapsuleGeometry(0.42, 0.8, 6, 18),
-    () => new THREE.DodecahedronGeometry(0.9),
-  ];
-  const matOrder = ['chrome', 'ink', 'red', 'ink', 'cobalt', 'chrome', 'ink', 'red', 'cobalt', 'ink'];
   const sats = [];
   const perGroup = { b2b: works.filter((w) => w.group === 'b2b').length, b2c: works.filter((w) => w.group === 'b2c').length };
   const seen = { b2b: 0, b2c: 0 };
   works.forEach((w, i) => {
-    const mesh = new THREE.Mesh(shapes[i % shapes.length](), mats[matOrder[i % matOrder.length]]);
+    const mesh = makeSat(w.id, mats); // one recognisable object per work (src/sats.js)
     const k = seen[w.group]++;
-    mesh.userData = { id: w.id, base: (k / perGroup[w.group]) * Math.PI * 2 + (w.group === 'b2c' ? 0.6 : 0), size: 0.2, grow: 0, i };
+    mesh.userData = { id: w.id, base: (k / perGroup[w.group]) * Math.PI * 2 + (w.group === 'b2c' ? 0.6 : 0), size: 0.4, grow: 0, gv: 0, spin: i * 1.3, i };
     rings[w.group].add(mesh);
     sats.push(mesh);
   });
@@ -400,15 +395,35 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     pupilBase: 0.34,
     sacT: 0,
     nextBlink: 2.5,
+    blinkDur: 0.34,
+    scrollV: 0,
+    flash: 0,
+    near: 0,
     lid: 0,
     lidHold: null,
     again: false,
     pilot: 0,
     pilotOn: false,
-    stage: null, // portrait: where the hero layout leaves room for the eye, in screen px {x, y, d}
+    stage: null, // where the hero layout leaves room for the eye, in screen px {x, y, d}
     ring: 1,
+    intro: 0, // 1 while the opening plays: the eye waits, large, in the middle of the screen
+    introTo: 0,
+    first: true,
   };
+  const eul = new THREE.Euler();
+  const satQ = new THREE.Quaternion();
   const sac = new THREE.Vector3();
+  // gaze: where it wants to look (aim), where it is fixating (fix), and the jump in progress
+  const aim = new THREE.Vector3(0, 0, 1);
+  const G = { fix: new THREE.Vector3(0, 0, 1), from: new THREE.Vector3(), to: new THREE.Vector3(), p: -1, dur: 0.05, cool: 0 };
+  // attention, when nobody is steering it: the viewer, an object going past, or nothing in particular
+  const A = { kind: 'viewer', until: 0, sat: null, off: new THREE.Vector3() };
+  const tmp2 = new THREE.Vector3();
+  function startBlink() {
+    S.blinkT = 0;
+    S.blinkDur = 0.27 + Math.random() * 0.14;
+    if (S.onBlink) S.onBlink();
+  }
   const tmpQ = new THREE.Quaternion();
   const target = new THREE.Vector3();
   const eyeTarget = new THREE.Vector3(0, 0, 1);
@@ -436,21 +451,31 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     }
   }
 
+  // world units per screen pixel at the eye's depth
+  const unit = () => (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / S.h;
+  function pose(i, port, f) {
+    const a = (port ? KF_PORT : KF_LAND)[i];
+    let p = [a[0] * f, a[1], a[2] * (port ? 1 : Math.min(f, 1)), a[3], a[4]];
+    if (i === 0) {
+      const u = unit();
+      // the page says where the eye belongs (the O of ORPHEN, or the stage on a phone)
+      if (S.stage) p = [(S.stage.x - S.w / 2) * u, (S.h / 2 - S.stage.y) * u, ((S.stage.d / 2) * u) / 1.12, 0, 0];
+      if (S.intro > 0.001) {
+        const s = (0.3 * Math.min(S.w, S.h) * u) / 1.12;
+        p = [lerp(p[0], 0, S.intro), lerp(p[1], 0, S.intro), lerp(p[2], s, S.intro), 0, 0];
+      }
+    }
+    return p;
+  }
   function keyframe() {
     const aspect = S.w / S.h;
     const port = aspect < 0.82;
-    const kf = port ? KF_PORT : KF_LAND;
     const f = port ? 1 : THREE.MathUtils.clamp(aspect / 1.6, 0.62, 1.08);
-    const i = Math.min(Math.floor(S.zone), kf.length - 2);
+    const i = Math.min(Math.floor(S.zone), KF_LAND.length - 2);
     const t = THREE.MathUtils.clamp(S.zone - i, 0, 1);
-    let a = kf[i];
-    const b = kf[i + 1];
-    if (port && i === 0 && S.stage) {
-      // fill the stage the page left for the eye: size from its diameter, position from its centre
-      const u = (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / S.h;
-      a = [(S.stage.x - S.w / 2) * u, (S.h / 2 - S.stage.y) * u, (S.stage.d / 2) * u / 1.12, 0, 0];
-    }
-    return [lerp(a[0], b[0], t) * f, lerp(a[1], b[1], t), lerp(a[2], b[2], t) * (port ? 1 : Math.min(f, 1)), lerp(a[3], b[3], t), lerp(a[4], b[4], t)];
+    const a = pose(i, port, f);
+    const b = pose(i + 1, port, f);
+    return a.map((v, j) => lerp(v, b[j], t));
   }
 
   let last = performance.now();
@@ -463,8 +488,14 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     U.time.value += dt * speed;
     const k = 1 - Math.exp(-dt * 4.5);
 
-    const [kx, ky, ks, kh, kt] = keyframe();
-    target.set(kx, ky - 0.8 * S.pilot * (S.zone < 1 ? 1 - S.zone : 0), 0); // make headroom for the pilot under the top bar
+    S.intro += (S.introTo - S.intro) * (1 - Math.exp(-dt * 3.2));
+    const [kx, ky, ks0, kh, kt] = keyframe();
+    const port = S.w / S.h < 0.82;
+    const hero = S.zone < 1 ? 1 - S.zone : 0;
+    // make headroom for the pilot under the top bar; on a phone the eye also shrinks a little for him
+    target.set(kx, ky - (port ? 0.5 : S.stage ? 0.12 : 0.8) * S.pilot * hero, 0); // as the O of ORPHEN the eye already has open sky above it
+    const ks = ks0 * (1 - (port ? 0.3 : 0) * S.pilot * hero);
+    if (S.first) { eye.position.copy(target); S.scale = ks; S.first = false; }
     eye.position.lerp(target, k);
     S.scale = lerp(S.scale, ks, k);
     S.half = lerp(S.half, kh, k);
@@ -473,13 +504,13 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     // blink: quick close, slower open, now and then a double blink
     S.nextBlink -= dt;
     if (S.nextBlink < 0 && S.blinkT < 0) {
-      S.blinkT = 0;
+      startBlink();
       S.again = !S.again && Math.random() < 0.18;
       S.nextBlink = S.again ? 0.16 : 2.2 + Math.random() * 4.5;
     }
     let shut = 0;
     if (S.blinkT >= 0) {
-      S.blinkT += dt / 0.34;
+      S.blinkT += dt / S.blinkDur;
       if (S.blinkT >= 1) S.blinkT = -1;
       else if (S.blinkT < 0.3) shut = Math.pow(S.blinkT / 0.3, 1.8);
       else shut = Math.pow(1 - (S.blinkT - 0.3) / 0.7, 2.4);
@@ -491,22 +522,76 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     eye.scale.setScalar(S.scale);
     rig.position.copy(eye.position);
     // on a phone the big eye would push the orbits off screen, so they stay tighter while the hero shows
-    const ringTo = S.w / S.h < 0.82 ? lerp(0.6, 1, THREE.MathUtils.clamp(S.zone, 0, 1)) : 1;
+    const ringTo = lerp(port ? 0.6 : 0.7, 1, THREE.MathUtils.clamp(S.zone, 0, 1));
     S.ring = lerp(S.ring, ringTo, k);
     rig.scale.setScalar(S.scale * S.ring);
 
     // the eye follows the pointer; with no pointer (touch, or an idle mouse) it looks around on its own
-    if (now - S.pointerAt > 3500) S.pointer.set(Math.sin(U.time.value * 0.45) * 0.7, Math.cos(U.time.value * 0.31) * 0.45);
-    ray.origin.copy(camera.position);
-    ray.direction.set(S.pointer.x, S.pointer.y, 0.5).unproject(camera).sub(camera.position).normalize();
-    if (ray.intersectPlane(plane, tmp)) {
-      eyeTarget.copy(tmp).sub(eye.position).normalize();
+    // ---------- gaze ----------
+    // While the pointer moves, attention is on it. Left alone, the eye chooses for itself: the person in front of it,
+    // one of the objects going past (it follows it for a moment), or nothing in particular.
+    const steered = now - S.pointerAt <= 3500;
+    if (steered) {
+      ray.origin.copy(camera.position);
+      ray.direction.set(S.pointer.x, S.pointer.y, 0.5).unproject(camera).sub(camera.position).normalize();
+      if (ray.intersectPlane(plane, tmp)) aim.copy(tmp).sub(eye.position).normalize();
+      A.until = 0;
+    } else {
+      A.until -= dt;
+      if (A.until <= 0) {
+        const r = Math.random();
+        A.sat = null;
+        if (r < 0.42) { A.kind = 'viewer'; A.until = 1.2 + Math.random() * 2.2; A.off.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08, 0); }
+        else if (r < 0.8 && rig.visible && S.zone < 1.5) { A.kind = 'sat'; A.sat = sats[Math.floor(Math.random() * sats.length)]; A.until = 0.9 + Math.random() * 1.5; }
+        else { A.kind = 'away'; A.until = 0.6 + Math.random() * 1.2; A.off.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 0.7, 0); }
+      }
+      if (A.kind === 'sat' && A.sat) {
+        A.sat.getWorldPosition(tmp);
+        if (tmp.z < eye.position.z + 0.15 * S.scale) A.until = 0; // it went round the back: lose interest
+        else aim.copy(tmp).sub(eye.position).normalize();
+      } else if (A.kind === 'viewer') aim.copy(tmp2.copy(camera.position).sub(eye.position).normalize()).add(A.off).normalize();
+      else aim.set(A.off.x, A.off.y, 1).normalize();
     }
-    // micro-saccades
+    // scrolling pulls the gaze the way the page is going
+    S.scrollV *= Math.exp(-dt * 5);
+    aim.y -= S.scrollV;
+    aim.normalize();
+    // how far it may turn: a long way to follow the pointer, less when it is only looking around — the iris stays in view
+    const maxA = steered ? 0.95 : 0.6;
+    if (aim.z < Math.cos(maxA)) {
+      const s = Math.sin(maxA) / (Math.hypot(aim.x, aim.y) || 1);
+      aim.set(aim.x * s, aim.y * s, Math.cos(maxA));
+    }
+
+    if (reducedMotion) G.fix.lerp(aim, 1 - Math.exp(-dt * 4)).normalize();
+    else if (G.p >= 0) {
+      // a saccade: ballistic, a few hundredths of a second, with a touch of overshoot. It does not re-aim on the way.
+      G.p = Math.min(1, G.p + dt / G.dur);
+      const e = 1 - Math.pow(1 - G.p, 3) + 0.08 * Math.sin(Math.PI * G.p) * G.p;
+      G.fix.copy(G.from).lerp(G.to, e).normalize();
+      if (G.p >= 1) { G.p = -1; G.cool = 0.1 + Math.random() * 0.14; }
+    } else {
+      G.cool -= dt;
+      const err = G.fix.angleTo(aim);
+      if (err > 0.085 && G.cool <= 0) {
+        G.from.copy(G.fix);
+        G.to.copy(aim);
+        G.dur = 0.03 + Math.min(err, 1.2) * 0.055; // longer jumps take a little longer
+        G.p = 0;
+        if (err > 0.55 && S.blinkT < 0 && Math.random() < 0.4) startBlink(); // a big change of gaze often comes with a blink
+      } else {
+        G.fix.lerp(aim, 1 - Math.exp(-dt * 11)).normalize(); // between jumps: smooth pursuit
+      }
+    }
+    // fixational micro-movements: the eye is never perfectly still
     S.sacT -= dt;
-    if (S.sacT < 0) { S.sacT = 0.25 + Math.random() * 1.2; sac.set((Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.05, 0); }
-    if (!reducedMotion) eyeTarget.add(sac).normalize();
-    U.eye.value.lerp(eyeTarget, 1 - Math.exp(-dt * 7)).normalize();
+    if (S.sacT < 0) { S.sacT = 0.3 + Math.random() * 1.1; sac.set((Math.random() - 0.5) * 0.034, (Math.random() - 0.5) * 0.034, 0); }
+    U.eye.value.copy(G.fix);
+    if (!reducedMotion) U.eye.value.add(sac).normalize();
+    // interest: how close the pointer is to the eye itself
+    tmp.copy(eye.position).project(camera);
+    const nearTo = steered ? 1 - THREE.MathUtils.smoothstep(Math.hypot((S.pointer.x - tmp.x) * (S.w / S.h), S.pointer.y - tmp.y), 0.12, 0.75) : 0;
+    S.near += (nearTo - S.near) * (1 - Math.exp(-dt * 5));
     look.quaternion.setFromUnitVectors(UP, U.eye.value);
     // lids ride with the gaze, hinge on a level axis; the upper lid does most of the travel
     vRight.crossVectors(UP, U.eye.value);
@@ -515,16 +600,27 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     vUp.crossVectors(U.eye.value, vRight);
     lids.quaternion.setFromRotationMatrix(basis.makeBasis(vRight, vUp, U.eye.value));
     lids.position.copy(U.eye.value).multiplyScalar(0.47 - S.lid * 0.025);
-    const rest = 44 + U.eye.value.y * 10; // looking down lowers the upper lid a little
+    const rest = 44 + U.eye.value.y * 10 + S.near * 3; // looking down lowers the upper lid a little; interest opens it
     lidUp.rotation.x = -lerp(rest, -15, S.lid) * DEG;
-    lidLow.rotation.x = -lerp(-55, -15, Math.min(1, S.lid * 1.05)) * DEG;
+    lidLow.rotation.x = -lerp(-55 + S.near * 5, -15, Math.min(1, S.lid * 1.05)) * DEG;
     // lid edge planes, expressed in the eyeball's own space, for the shadow
     tmpQ.copy(look.quaternion).invert();
     EU.uLidUp.value.set(0, Math.cos(lidUp.rotation.x), Math.sin(lidUp.rotation.x)).applyQuaternion(lids.quaternion).applyQuaternion(tmpQ);
     EU.uLidLow.value.set(0, -Math.cos(lidLow.rotation.x), -Math.sin(lidLow.rotation.x)).applyQuaternion(lids.quaternion).applyQuaternion(tmpQ);
     EU.uLightObj.value.copy(LIGHT).applyQuaternion(tmpQ.copy(look.quaternion).invert());
-    const pupilTo = S.pupilBase + (S.hi ? 0.09 : 0) + Math.sin(U.time.value * 1.9) * 0.012 + (S.blinkT >= 0 ? 0.06 : 0);
-    EU.uPupil.value = lerp(EU.uPupil.value, pupilTo, 1 - Math.exp(-dt * 3.5));
+    // pupil: wider in the dark, wider for something interesting or close, a breath of its own;
+    // it shuts down fast for light and opens again slowly, as real ones do
+    S.flash *= Math.exp(-dt * 1.5);
+    const pupilTo = Math.max(0.2, S.pupilBase + (S.hi ? 0.08 : 0) + S.near * 0.07 + Math.sin(U.time.value * 1.9) * 0.012 + Math.sin(U.time.value * 0.63) * 0.012 + (S.blinkT >= 0 ? 0.05 : 0) - S.flash);
+    EU.uPupil.value = lerp(EU.uPupil.value, pupilTo, 1 - Math.exp(-dt * (pupilTo < EU.uPupil.value ? 6.5 : 2.2)));
+    // safety net: a non-finite value anywhere in the gaze would otherwise stick for good; heal it on the next frame and say so once
+    if (!Number.isFinite(EU.uPupil.value) || !Number.isFinite(S.near) || !Number.isFinite(S.flash) || !Number.isFinite(G.fix.x + G.fix.y + G.fix.z)) {
+      if (!S.warned) { S.warned = true; console.warn('rickEye: healed a non-finite gaze value', JSON.stringify({ pupil: EU.uPupil.value, near: S.near, flash: S.flash, fix: G.fix.toArray(), ptr: S.pointer.toArray(), dt, w: S.w, h: S.h })); }
+      if (!Number.isFinite(S.near)) S.near = 0;
+      if (!Number.isFinite(S.flash)) S.flash = 0;
+      if (!Number.isFinite(G.fix.x + G.fix.y + G.fix.z)) { G.fix.set(0, 0, 1); G.p = -1; }
+      EU.uPupil.value = S.pupilBase;
+    }
 
     U.amp.value = lerp(U.amp.value, 0.05 + n * 0.42, k);
     U.spike.value = lerp(U.spike.value, Math.max(0, n - 0.45) * 1.5, k);
@@ -538,19 +634,28 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     // orbits
     S.spinVel *= Math.exp(-dt * 2.2);
     S.spin += S.spinVel * dt + dt * 0.05 * speed;
-    rig.rotation.y = S.spin;
+    // dragging spins the objects along their orbits; the orbits themselves keep their tilt, so nothing swings in front of the eye
     rig.rotation.z = Math.sin(U.time.value * 0.21) * 0.08 * (0.3 + n);
     const t = U.time.value;
+    for (const key in rings) {
+      const ud = rings[key].userData;
+      rings[key].getWorldQuaternion((ud.inv ||= new THREE.Quaternion())).invert();
+    }
     for (const m of sats) {
       const ring = m.parent;
       const d = m.userData;
-      const a = d.base + t * ring.userData.speed * 2.2;
-      const r = ring.userData.r * (1 + 0.22 * n * Math.sin(3 * a + d.i));
-      m.position.set(Math.cos(a) * r, Math.sin(a) * r, n * 0.55 * Math.sin(t * 1.3 + d.i * 1.7));
-      d.grow = lerp(d.grow, S.hi === d.id ? 1 : 0, 1 - Math.exp(-dt * 9));
-      m.scale.setScalar(d.size * (1 + d.grow * 1.9));
-      m.rotation.x += dt * (0.5 + d.grow * 3 + n);
-      m.rotation.y += dt * (0.7 + d.grow * 3 + n * 0.6);
+      const a = d.base + t * ring.userData.speed * 2.2 + S.spin * Math.sign(ring.userData.speed);
+      // steady orbits at rest; the wobble belongs to the dial
+      const r = ring.userData.r * (1 + 0.22 * n * n * Math.sin(3 * a + d.i));
+      m.position.set(Math.cos(a) * r, Math.sin(a) * r, n * n * 0.55 * Math.sin(t * 1.3 + d.i * 1.7));
+      // a spring, so a touched object swells with a small overshoot
+      d.gv += (((S.hi === d.id ? 1 : 0) - d.grow) * 120 - d.gv * 14) * dt;
+      d.grow += d.gv * dt;
+      m.scale.setScalar(d.size * (1 + d.grow * 1.0));
+      // stay upright and turn slowly so the shape reads; the dial makes them tumble
+      d.spin += dt * (0.24 * (1 - 0.75 * Math.min(1, Math.max(0, d.grow))) + n * n * 1.6); // a slow turntable; it nearly stops to be looked at
+      eul.set(0.3 + Math.sin(t * 0.5 + d.i) * 0.07 + n * n * Math.sin(t * 1.9 + d.i) * 1.1, d.spin, Math.sin(t * 0.4 + d.i * 2) * 0.05 + n * n * Math.sin(t * 1.3 + d.i) * 0.8);
+      m.quaternion.copy(ring.userData.inv).multiply(satQ.setFromEuler(eul));
     }
 
     TU.uAmp.value = lerp(TU.uAmp.value, 0.22 + n * 1.2, k);
@@ -584,17 +689,43 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     setNonsense(v) { S.n = v; },
     setZone(v) { S.zone = v; },
     setStage(st) { S.stage = st; },
+    setIntro(v, now = false) { S.introTo = v; if (now) S.intro = v; },
+    satScreen(id) {
+      const m = sats.find((s) => s.userData.id === id);
+      if (!m) return null;
+      m.getWorldPosition(tmp);
+      tmp.project(camera);
+      return { x: (tmp.x * 0.5 + 0.5) * S.w, y: (-tmp.y * 0.5 + 0.5) * S.h };
+    },
+    hitSat(cx, cy) {
+      let best = null;
+      let bd = 1e9;
+      const px = 1 / unit();
+      for (const m of sats) {
+        m.getWorldPosition(tmp);
+        tmp.project(camera);
+        const d = Math.hypot(cx - (tmp.x * 0.5 + 0.5) * S.w, cy - (-tmp.y * 0.5 + 0.5) * S.h);
+        const r = Math.max(24, m.userData.size * S.scale * S.ring * 1.3 * px);
+        if (d < r && d < bd) { bd = d; best = m.userData.id; }
+      }
+      return best;
+    },
     setPointer(x, y) { S.pointer.set(x, y); S.pointerAt = performance.now(); },
     highlight(id) { S.hi = id; },
     spin(dx) { S.spinVel += dx * 0.012; },
-    blink() { S.blinkT = 0; },
+    blink() { if (S.blinkT < 0) startBlink(); },
+    addScroll(v) { S.scrollV = THREE.MathUtils.clamp(S.scrollV + v * 2.4, -0.7, 0.7); },
     holdLid(v) { S.lidHold = v; },
     setPilot(on) { S.pilotOn = on; },
     onLabels(fn) { S.onLabels = fn; },
+    onBlink(fn) { S.onBlink = fn; },
+    _debug() { return { near: S.near, flash: S.flash, base: S.pupilBase, pupil: EU.uPupil.value, px: S.pointer.x, py: S.pointer.y, fix: G.fix.toArray(), aim: aim.toArray(), eye: U.eye.value.toArray(), pos: eye.position.toArray(), scale: S.scale, scrollV: S.scrollV, w: S.w, h: S.h }; },
+    setSats(on) { rig.visible = on; }, // the share card is taken without the orbit
     setTheme(theme) {
       ink.set(theme === 'void' ? PAPER : '#000000');
       // materials copy their colour on construction, so update each one
-      for (const m of [lineMat, mats.ink]) m.color.copy(ink);
+      for (const m of [lineMat, mats.ink, mats.ink.userData.both]) m?.color.copy(ink);
+      if (theme !== 'void' && S.pupilBase > 0.4) S.flash = 0.16; // the lights come on: it clamps down past its resting size, then eases
       S.pupilBase = theme === 'void' ? 0.55 : 0.34; // the pupil opens in the dark
     },
     eyeScreen() {

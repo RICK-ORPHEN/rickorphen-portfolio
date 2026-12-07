@@ -2,7 +2,7 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": ".*\\.vercel\\.app" }],
+      "has": [{ "type": "host", "value": "rickorphen-portfolio\\.vercel\\.app" }],
       "destination": "https://rickorphen.com/:path*",
       "permanent": true
     }
