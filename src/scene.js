@@ -405,6 +405,8 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     again: false,
     pilot: 0,
     pilotOn: false,
+    stage: null, // portrait: where the hero layout leaves room for the eye, in screen px {x, y, d}
+    ring: 1,
   };
   const sac = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
@@ -441,8 +443,13 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     const f = port ? 1 : THREE.MathUtils.clamp(aspect / 1.6, 0.62, 1.08);
     const i = Math.min(Math.floor(S.zone), kf.length - 2);
     const t = THREE.MathUtils.clamp(S.zone - i, 0, 1);
-    const a = kf[i];
+    let a = kf[i];
     const b = kf[i + 1];
+    if (port && i === 0 && S.stage) {
+      // fill the stage the page left for the eye: size from its diameter, position from its centre
+      const u = (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / S.h;
+      a = [(S.stage.x - S.w / 2) * u, (S.h / 2 - S.stage.y) * u, (S.stage.d / 2) * u / 1.12, 0, 0];
+    }
     return [lerp(a[0], b[0], t) * f, lerp(a[1], b[1], t), lerp(a[2], b[2], t) * (port ? 1 : Math.min(f, 1)), lerp(a[3], b[3], t), lerp(a[4], b[4], t)];
   }
 
@@ -483,7 +490,10 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     eyeball.position.y = wet.position.y = prot;
     eye.scale.setScalar(S.scale);
     rig.position.copy(eye.position);
-    rig.scale.setScalar(S.scale);
+    // on a phone the big eye would push the orbits off screen, so they stay tighter while the hero shows
+    const ringTo = S.w / S.h < 0.82 ? lerp(0.6, 1, THREE.MathUtils.clamp(S.zone, 0, 1)) : 1;
+    S.ring = lerp(S.ring, ringTo, k);
+    rig.scale.setScalar(S.scale * S.ring);
 
     // the eye follows the pointer; with no pointer (touch, or an idle mouse) it looks around on its own
     if (now - S.pointerAt > 3500) S.pointer.set(Math.sin(U.time.value * 0.45) * 0.7, Math.cos(U.time.value * 0.31) * 0.45);
@@ -573,6 +583,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     frame,
     setNonsense(v) { S.n = v; },
     setZone(v) { S.zone = v; },
+    setStage(st) { S.stage = st; },
     setPointer(x, y) { S.pointer.set(x, y); S.pointerAt = performance.now(); },
     highlight(id) { S.hi = id; },
     spin(dx) { S.spinVel += dx * 0.012; },

@@ -122,6 +122,8 @@ main { position: relative; }
   display: grid; grid-template-columns: auto minmax(0, 32rem) 1fr; gap: 1rem clamp(1.5rem, 4vw, 4rem);
   align-items: end;
 }
+.hero-stage { display: none; }
+br.sp { display: none; }
 .hero-who strong { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(1.5rem, 2.6vw, 2.25rem); line-height: 1.3; letter-spacing: 0.04em; }
 .hero-say { font-size: 1rem; text-wrap: pretty; }
 .hero-hint { justify-self: end; font-size: 0.85rem; display: flex; align-items: center; gap: 0.6rem; background: none; border: 0; padding: 0.75rem 0; cursor: pointer; text-align: left; }
@@ -427,3 +429,25 @@ h2 { font-family: var(--display); font-weight: 800; line-height: 1.12; letter-sp
 @media (max-width: 760px) { .contact-cols { grid-template-columns: 1fr; } }
 .dial-state { min-width: 8.5em; }
 .cv .ch { transition: opacity 0.14s linear; }
+
+/* ---------- phone hero: the eye takes the middle of the screen ---------- */
+@media (max-width: 760px) and (orientation: portrait) {
+  :root { --bar-h: 5.25rem; }
+  .bar { padding-top: 0.15rem; }
+  .mark { font-size: 1.05rem; }
+  .mark svg { width: 1.75rem; height: 1.75rem; }
+  .bar nav a { font-size: 0.88rem; padding: 0.45rem 0.1rem; }
+  .dial { font-size: 0.75rem; }
+  .hero { min-height: 100svh; padding: calc(var(--bar-h) + 0.9rem) var(--pad) 1.1rem; justify-content: flex-start; }
+  .hero-title { font-size: 17.2vw; line-height: 0.86; margin-top: 0; }
+  /* the room the eye fills: as wide as the screen allows, never shorter than about 40% of it */
+  .hero-stage { display: block; flex: 1 1 auto; min-height: min(88vw, 44svh); margin: -2.2rem calc(var(--pad) * -0.5) 0; }
+  br.sp { display: inline; }
+  .hero-foot { gap: 0.7rem; }
+  .hero-who strong { font-size: clamp(2.1rem, 10.6vw, 3.1rem); line-height: 1.16; letter-spacing: 0.02em; }
+  .hero-who .hl { color: var(--red); }
+  .hero-say { font-size: 0.9rem; line-height: 1.75; }
+  .hero-hint { padding: 0.35rem 0; font-size: 0.82rem; }
+  .tele { padding-top: 0.5rem; }
+  .tele .t-sub { display: none; }
+}
