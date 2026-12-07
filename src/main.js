@@ -715,9 +715,9 @@ async function opening() {
     labelsUntil = performance.now() + 2600;
     return;
   }
-  await Promise.race([sceneReady, wait(3500)]);
+  await Promise.race([sceneReady, wait(2500)]); // slow line: open anyway, the eye joins when it arrives
   await Promise.race([document.fonts ? document.fonts.ready : null, wait(450)]);
-  if (!root.classList.contains('intro')) return; // the 7-second safety in index.html got there first
+  if (!root.classList.contains('intro')) return; // the 6-second safety in index.html got there first
   let quick = false;
   try {
     quick = !!sessionStorage.getItem('ro-seen');
@@ -747,7 +747,8 @@ async function opening() {
       scene.setPointer(0, 0);
     }
     // let the scene draw the shut eye before the page's lids part — two frames, however slow the device
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // (frames do not come at all in a background tab, so a timer backs each wait up — the opening must never hang on black)
+    await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), wait(250)]);
     await beat(60);
     root.classList.add('intro-open');
     if (quick || !scene) {
@@ -756,14 +757,17 @@ async function opening() {
     }
     await beat(420);
     const t0 = performance.now();
-    await new Promise((res) => {
-      const open = (now) => {
-        const a = Math.min(1, (now - t0) / 420);
-        if (!done) scene.holdLid(1 - easeIO(a));
-        a < 1 && !done ? requestAnimationFrame(open) : res();
-      };
-      requestAnimationFrame(open);
-    });
+    await Promise.race([
+      new Promise((res) => {
+        const open = (now) => {
+          const a = Math.min(1, (now - t0) / 420);
+          if (!done) scene.holdLid(1 - easeIO(a));
+          a < 1 && !done ? requestAnimationFrame(open) : res();
+        };
+        requestAnimationFrame(open);
+      }),
+      wait(700),
+    ]);
     if (done) return;
     scene.holdLid(null);
     await beat(120);
