@@ -276,8 +276,9 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     b2c: Object.assign(ringOf(2.8), { userData: { r: 2.8, speed: -0.075 } }),
   };
   // tilted so that the near side of each orbit passes under the iris, never across it
-  rings.b2b.rotation.set(-1.0, 0, 0.16);
-  rings.b2c.rotation.set(-1.06, 0, -0.2);
+  // …and flat enough that it stays clear of the copy underneath
+  rings.b2b.rotation.set(-1.0, 0, 0.12);
+  rings.b2c.rotation.set(-1.22, 0, -0.08);
   rig.add(rings.b2b, rings.b2c);
 
   const mats = {
