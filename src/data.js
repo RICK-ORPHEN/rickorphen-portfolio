@@ -26,7 +26,7 @@ export const works = [
     num: ['323', 'ページ', '仕様と作り方つきの辞典'],
     facts: [['相手', '会社（B to B）'], ['かたち', 'ドキュメントサイト'], ['中身', 'レシピ 79 本・コンポーネント 119・図解 59 種']],
     flow: ['用途で引く', '構成を選ぶ', '自分の案件の言葉に差し替える'],
-    url: 'https://docs.square-one.co.jp/',
+    url: 'https://docs.square-one.co.jp/?utm_source=rickorphen&utm_campaign=works-card',
     shot: 'opdocs',
   },
   {
