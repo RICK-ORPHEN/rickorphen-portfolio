@@ -196,6 +196,17 @@ h2 { font-family: var(--display); font-weight: 800; line-height: 1.12; letter-sp
 .about-list { display: grid; gap: 0; margin-top: 0.5rem; border-top: 1px solid var(--ink); }
 .about-list div { display: grid; grid-template-columns: 5em 1fr; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
 .about-list dt { font-weight: 700; }
+/* 理念。数式は画像ではなく文字で置く */
+.creed { margin: 0.25rem 0 0; padding: 1.1rem 1rem 1.25rem; background: var(--ink); color: var(--paper); display: grid; gap: 0.35rem; justify-items: center; }
+.creed figcaption { justify-self: start; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.28em; line-height: 1.4; }
+.creed-eq { margin: 0; font-family: var(--display); font-weight: 500; font-variation-settings: 'opsz' 20; font-size: clamp(1.2rem, 5.4vw, 2.1rem); line-height: 1.5; letter-spacing: 0.01em; white-space: nowrap; font-feature-settings: normal; }
+.creed-eq i { font-style: italic; }
+.creed-eq sub, .creed-eq sup { font-size: 0.56em; line-height: 0; font-style: normal; font-weight: 600; font-variation-settings: 'opsz' 6; }
+.creed-eq sub { vertical-align: -0.28em; margin-left: 0.04em; }
+.creed-eq sup { vertical-align: 0.78em; margin-left: 0.06em; }
+.creed-eq .op { margin: 0 0.3em; font-weight: 700; font-variation-settings: 'opsz' 6; }
+.creed-eq .int { display: inline-block; font-size: 1.3em; line-height: 1; vertical-align: -0.12em; margin-right: 0.12em; }
+.creed-eq .gap { display: inline-block; width: 0.16em; }
 
 /* ---------- contact ---------- */
 .contact { min-height: 100svh; display: flex; flex-direction: column; gap: clamp(1.5rem, 4vh, 3rem); padding-top: calc(var(--bar-h) + clamp(2rem, 7vh, 5rem)); padding-bottom: 0; }
