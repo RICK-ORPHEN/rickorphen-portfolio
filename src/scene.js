@@ -279,8 +279,10 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     b2c: Object.assign(new THREE.Group(), { userData: { r: 2.05, speed: 0.11 } }), // same circle; only the first draws the line
   };
   const Z = new THREE.Vector3(0, 0, 1);
-  const N_LAND = new THREE.Vector3(0, 0.9, 0.436).normalize();
-  const N_PORT = N_LAND; // on a phone the orbit is wider than the screen: objects swing out of frame and come back, rather than crowd the eye or the copy
+  // The near side of the orbit passes over the brow, above the eye's opening; the far side goes round behind the chrome.
+  // So nothing ever sits in front of the eye itself, and nothing comes down onto the copy underneath.
+  const N_LAND = new THREE.Vector3(0, -0.866, 0.5).normalize();
+  const N_PORT = new THREE.Vector3(0, -0.898, 0.44).normalize(); // a little flatter on a phone, where the copy sits right under the eye. The orbit is wider than the screen there: objects swing out of frame and come back
   rig.add(rings.b2b, rings.b2c);
 
   const mats = {
@@ -713,8 +715,9 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
       const m = sats.find((s) => s.userData.id === id);
       if (!m) return null;
       m.getWorldPosition(tmp);
+      const front = tmp.z > eye.position.z;
       tmp.project(camera);
-      return { x: (tmp.x * 0.5 + 0.5) * S.w, y: (-tmp.y * 0.5 + 0.5) * S.h };
+      return { x: (tmp.x * 0.5 + 0.5) * S.w, y: (-tmp.y * 0.5 + 0.5) * S.h, front, r: (m.userData.rad * S.sat * (1 + Math.max(0, m.userData.grow)) * S.scale) / unit() };
     },
     hitSat(cx, cy) {
       let best = null;
