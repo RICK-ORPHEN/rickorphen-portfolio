@@ -724,7 +724,9 @@ async function opening() {
       scene.holdLid(1);
       scene.setPointer(0, 0);
     }
-    await beat(140); // one frame behind the closed lids
+    // let the scene draw the shut eye before the page's lids part — two frames, however slow the device
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await beat(60);
     root.classList.add('intro-open');
     if (quick || !scene) {
       await beat(520);
