@@ -716,7 +716,7 @@ async function opening() {
     return;
   }
   await Promise.race([sceneReady, wait(3500)]);
-  await Promise.race([document.fonts ? document.fonts.ready : null, wait(1200)]);
+  await Promise.race([document.fonts ? document.fonts.ready : null, wait(450)]);
   if (!root.classList.contains('intro')) return; // the 7-second safety in index.html got there first
   let quick = false;
   try {
@@ -754,7 +754,7 @@ async function opening() {
       await beat(520);
       return finish();
     }
-    await beat(560);
+    await beat(420);
     const t0 = performance.now();
     await new Promise((res) => {
       const open = (now) => {
@@ -766,16 +766,16 @@ async function opening() {
     });
     if (done) return;
     scene.holdLid(null);
-    await beat(200);
+    await beat(120);
     scene.setPointer(-0.8, 0.1);
-    await beat(380);
+    await beat(320);
     scene.setPointer(0.8, 0.22);
-    await beat(400);
+    await beat(340);
     // found you: the real pointer if it has moved, otherwise straight ahead
     scene.setPointer(P.moved ? (P.x / innerWidth) * 2 - 1 : 0, P.moved ? -(P.y / innerHeight) * 2 + 1 : 0);
-    await beat(300);
-    scene.blink();
     await beat(240);
+    scene.blink();
+    await beat(160);
     finish();
   } catch (e) {
     if (e !== finish) throw e;
