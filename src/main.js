@@ -439,7 +439,7 @@ addEventListener('pointermove', (e) => {
   }
 });
 addEventListener('pointerdown', (e) => {
-  P.down = { x: e.clientX, y: e.clientY, lx: e.clientX, moved: 0, t: performance.now(), blocked: !!interactive(e.target) };
+  P.down = { x: e.clientX, y: e.clientY, lx: e.clientX, moved: 0, t: performance.now(), blocked: !!interactive(e.target) || root.classList.contains('intro') }; // a tap during the opening only skips it
 });
 addEventListener('pointerup', (e) => {
   const d = P.down;
@@ -788,7 +788,7 @@ async function opening() {
   }
   await Promise.race([sceneReady, wait(2500)]); // slow line: open anyway, the eye joins when it arrives
   await Promise.race([document.fonts ? document.fonts.ready : null, wait(450)]);
-  if (!root.classList.contains('intro')) return; // the 8-second safety in index.html got there first
+  if (!root.classList.contains('intro')) return; // the 10-second safety in index.html got there first
   let quick = false;
   try {
     quick = !!sessionStorage.getItem('ro-seen');
@@ -796,7 +796,7 @@ async function opening() {
   } catch (e) { /* private mode: play the full opening */ }
 
   let done = false;
-  const skipOn = ['wheel', 'touchmove', 'keydown'];
+  const skipOn = ['wheel', 'touchmove', 'keydown', 'pointerdown']; // anyone in a hurry can scroll, tap or press a key to skip it
   const finish = () => {
     if (done) return;
     done = true;
@@ -826,36 +826,50 @@ async function opening() {
       await beat(1150); // no 3D: just let the lids finish parting
       return finish();
     }
-    // The opening takes its time: the eye opens while the page's lids are still parting, looks about, finds you, blinks —
-    // and only when that blink is over does the page arrive. A return visit in the same session skips the looking about.
+    // The opening is a small scene: the eye wakes up half asleep, blinks twice, checks left and right,
+    // finds you — and gets a fright. Then it blinks once more and the page arrives.
+    // A return visit in the same session keeps the waking and the two blinks, and skips the rest.
+    const lidTo = (from, to, ms) =>
+      Promise.race([
+        new Promise((res) => {
+          const t0 = performance.now();
+          const step = (now) => {
+            const a = Math.min(1, (now - t0) / ms);
+            if (!done) scene.holdLid(from + (to - from) * easeIO(a));
+            a < 1 && !done ? requestAnimationFrame(step) : res();
+          };
+          requestAnimationFrame(step);
+        }),
+        wait(ms + 400),
+      ]);
     await beat(quick ? 480 : 620);
-    const t0 = performance.now();
-    await Promise.race([
-      new Promise((res) => {
-        const open = (now) => {
-          const a = Math.min(1, (now - t0) / 520);
-          if (!done) scene.holdLid(1 - easeIO(a));
-          a < 1 && !done ? requestAnimationFrame(open) : res();
-        };
-        requestAnimationFrame(open);
-      }),
-      wait(900),
-    ]);
+    await lidTo(1, 0.5, 380); // half open: still sleepy
+    if (done) return;
+    await beat(quick ? 160 : 300);
+    await lidTo(0.5, 0, 200);
     if (done) return;
     scene.holdLid(null);
-    if (quick) await beat(240);
-    else {
-      await beat(260);
-      scene.setPointer(-0.8, 0.1);
-      await beat(460);
-      scene.setPointer(0.8, 0.22);
-      await beat(520);
+    await beat(160);
+    scene.blink(true); // pachi
+    await beat(290);
+    scene.blink(true); // pachi
+    await beat(quick ? 380 : 420);
+    if (!quick) {
+      scene.setPointer(-0.85, 0.06); // left…
+      await beat(440);
+      scene.setPointer(0.85, 0.14); // …right…
+      await beat(480);
     }
-    // found you: the real pointer if it has moved, otherwise straight ahead
+    // …and there you are: the real pointer if it has moved, otherwise straight ahead
     scene.setPointer(P.moved ? (P.x / innerWidth) * 2 - 1 : 0, P.moved ? -(P.y / innerHeight) * 2 + 1 : 0);
-    await beat(quick ? 420 : 560);
+    if (!quick) {
+      await beat(230);
+      scene.surprise(); // !
+      sound.pop();
+      await beat(820);
+    } else await beat(320);
     scene.blink();
-    await beat(420);
+    await beat(430);
     finish();
   } catch (e) {
     if (e !== finish) throw e;
