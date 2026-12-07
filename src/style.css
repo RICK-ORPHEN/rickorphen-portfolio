@@ -562,4 +562,26 @@ h2 { font-family: var(--display); font-weight: 800; line-height: 1.12; letter-sp
 @media (min-width: 761px) { .hero-who strong { font-size: clamp(1.6rem, 3vw, 2.9rem); } }
 @media (max-width: 760px) { .nav-cv { display: none; } }
 .og .prog { display: none; }
-@media (min-width: 1200px) { .hints .hero-hint { white-space: nowrap; } }
+/* hero foot: wide screens put the three hints in their own column; narrower desktops lay them in a row underneath */
+@media (min-width: 761px) {
+  .hero-foot { grid-template-columns: auto minmax(0, 1fr); }
+  .hints { grid-column: 1 / -1; justify-self: start; display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+  .hints .hero-hint { white-space: nowrap; }
+  .hero-say { max-width: 32rem; }
+}
+@media (min-width: 1200px) {
+  .hero-foot { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .hints { grid-column: auto; justify-self: end; display: grid; gap: 0; }
+}
+/* tablets held upright: the same idea as the phone — the eye takes the middle of the screen */
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+  .hero { justify-content: flex-start; }
+  .hero-title { font-size: 17.2vw; margin-top: 0; }
+  .hero-title .line-a { align-self: flex-start; }
+  .hero-title .o-slot { color: inherit; width: auto; }
+  .hero-stage { display: block; flex: 1 1 auto; min-height: min(72vw, 46svh); margin: -3.5rem 0 0; }
+  br.sp { display: inline; }
+  .hero-foot { grid-template-columns: 1fr; gap: 0.9rem; }
+  .hero-who strong { font-size: clamp(3rem, 8.4vw, 4.8rem); line-height: 1.16; }
+  .hero-who .hl { color: var(--red); }
+}
