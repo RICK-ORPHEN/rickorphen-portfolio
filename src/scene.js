@@ -100,7 +100,9 @@ const KF_PORT = [
 export function createScene(canvas, works, { reducedMotion = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 0);
-  renderer.toneMapping = THREE.NoToneMapping;
+  // filmic tone mapping: highlights roll off the way they do in a photograph instead of clipping to flat white
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
@@ -109,22 +111,52 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
 
   // A small photo studio for the chrome to reflect: grey walls, white softboxes, black flags.
   const studio = new THREE.Scene();
-  studio.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: 0x84878a, side: THREE.BackSide })));
-  const panel = (w, h, v, pos) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide }));
+  // the room: dark floor, a soft horizon, a bright ceiling — a gradient, so every curve of the metal shades smoothly
+  studio.add(new THREE.Mesh(
+    new THREE.SphereGeometry(30, 48, 24),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `varying vec3 vDir; void main(){ float y = normalize(vDir).y; vec3 c = mix(vec3(0.035), vec3(0.3), smoothstep(-0.45, 0.02, y)); c = mix(c, vec3(0.62), smoothstep(0.05, 0.85, y)); gl_FragColor = vec4(c, 1.0); }`,
+    })
+  ));
+  // softboxes with feathered edges (a hard-edged rectangle is what makes a reflection look computer-made), and black flags for contrast
+  const panel = (w, h, v, pos, feather = 0.18) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      v < 0.1
+        ? new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide })
+        : new THREE.ShaderMaterial({
+            side: THREE.DoubleSide,
+            transparent: true,
+            uniforms: { uV: { value: v }, uF: { value: feather } },
+            vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+            fragmentShader: /* glsl */ `uniform float uV; uniform float uF; varying vec2 vUv; void main(){ vec2 e = smoothstep(vec2(0.0), vec2(uF), vUv) * smoothstep(vec2(0.0), vec2(uF), 1.0 - vUv); float a = e.x * e.y; gl_FragColor = vec4(vec3(uV), a); }`,
+          })
+    );
     m.position.set(...pos);
     m.lookAt(0, 0, 0);
     studio.add(m);
   };
-  panel(16, 7, 5, [0, 11, 9]);
-  panel(4, 16, 4, [-13, 2, 7]);
-  panel(3, 14, 3.5, [13, -1, 5]);
-  panel(10, 5, 2.5, [0, 3, -14]);
-  panel(20, 9, 0.015, [0, -9, 10]);
-  panel(7, 9, 0.015, [8, 6, 12]);
-  panel(6, 12, 0.015, [-9, -2, -11]);
+  panel(18, 8, 7, [0, 12, 8]); // the big overhead softbox
+  panel(3.2, 18, 9, [-13, 2, 7], 0.3); // key strip, left
+  panel(1.6, 16, 11, [13.5, 0, 4], 0.35); // rim strip, right: the thin bright line down the edge of the metal
+  panel(12, 5, 3, [0, 3, -14]); // behind
+  panel(22, 3, 1.4, [0, -7, 12], 0.4); // a low fill, so the underside is not dead
+  panel(2.2, 6, 5, [6, -3, 13], 0.4); // a small catchlight
+  panel(20, 9, 0.012, [0, -11, 6]);
+  panel(7, 9, 0.012, [8, 6, 12]);
+  panel(6, 12, 0.012, [-9, -2, -11]);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(studio, 0.02).texture;
+  try {
+    // photograph the studio at four times the usual resolution, so the mirror finish shows crisp light shapes instead of soft blobs
+    const cubeRT = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType });
+    new THREE.CubeCamera(0.1, 100, cubeRT).update(renderer, studio);
+    scene.environment = pmrem.fromCubemap(cubeRT.texture).texture;
+    cubeRT.dispose();
+  } catch (e) {
+    scene.environment = pmrem.fromScene(studio, 0.02).texture;
+  }
 
   const ink = new THREE.Color('#000000');
   const U = {
@@ -310,13 +342,18 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
   // ---------- eyelids: chrome shells hinged at the corners of the eye ----------
   const maxRadOfSats = () => Math.max(...sats.map((m) => m.userData.rad));
   const LID_R = 0.676;
-  const lidMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.09, envMapIntensity: 1.2, side: THREE.DoubleSide });
+  const lidMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.2, envMapIntensity: 1.15, side: THREE.DoubleSide }); // satin, so the lid reads as its own surface against the mirror chrome
+  const lidRimMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.06, envMapIntensity: 1.25 });
   const lids = new THREE.Group();
   eye.add(lids);
   const makeLid = (upper) => {
     const shell = new THREE.Mesh(new THREE.SphereGeometry(LID_R, 56, 20, 0, Math.PI * 2, upper ? 0 : Math.PI / 2, Math.PI / 2), lidMat);
-    // a thin chrome lip rounds off the edge; the dark is left to the shadow on the eye
-    shell.add(new THREE.Mesh(new THREE.TorusGeometry(LID_R, 0.009, 8, 56, Math.PI).rotateX(Math.PI / 2), lidMat));
+    // the lid's edge: a rounded, polished rim thick enough to read as an eyelid…
+    shell.add(new THREE.Mesh(new THREE.TorusGeometry(LID_R + 0.004, 0.034, 14, 72, Math.PI).rotateX(Math.PI / 2), lidRimMat));
+    // …and the fold of skin behind it (the upper lid has a deeper one)
+    const fold = new THREE.Mesh(new THREE.TorusGeometry(LID_R + 0.006, upper ? 0.016 : 0.01, 10, 72, Math.PI).rotateX(Math.PI / 2), lidRimMat);
+    fold.rotation.x = upper ? -0.3 : 0.2;
+    shell.add(fold);
     lids.add(shell);
     return shell;
   };
@@ -404,6 +441,9 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     sacT: 0,
     nextBlink: 2.5,
     blinkDur: 0.34,
+    shock: 0, // surprise: 1 at the moment it is startled, fading over a second or so
+    pop: 0, // the first, sharper part of it
+    spikeBase: 0,
     scrollV: 0,
     flash: 0,
     near: 0,
@@ -531,7 +571,10 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     S.lid = shut;
     const prot = 0.47 - shut * 0.025;
     eyeball.position.y = wet.position.y = prot;
-    eye.scale.setScalar(S.scale);
+    // startled: the whole eye jolts a little larger for an instant
+    S.shock *= Math.exp(-dt * 1.9);
+    S.pop *= Math.exp(-dt * 6.5);
+    eye.scale.setScalar(S.scale * (1 + 0.08 * S.pop));
     rig.position.copy(eye.position);
     // on a phone the big eye would push the orbits off screen, so they stay tighter while the hero shows
     rig.scale.setScalar(S.scale);
@@ -596,6 +639,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     // fixational micro-movements: the eye is never perfectly still
     S.sacT -= dt;
     if (S.sacT < 0) { S.sacT = 0.3 + Math.random() * 1.1; sac.set((Math.random() - 0.5) * 0.034, (Math.random() - 0.5) * 0.034, 0); }
+    if (S.shock > 0.35) { S.sacT = Math.min(S.sacT, 0.05); sac.multiplyScalar(1.6); } // and it trembles
     U.eye.value.copy(G.fix);
     if (!reducedMotion) U.eye.value.add(sac).normalize();
     // interest: how close the pointer is to the eye itself
@@ -610,9 +654,9 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     vUp.crossVectors(U.eye.value, vRight);
     lids.quaternion.setFromRotationMatrix(basis.makeBasis(vRight, vUp, U.eye.value));
     lids.position.copy(U.eye.value).multiplyScalar(0.47 - S.lid * 0.025);
-    const rest = 44 + U.eye.value.y * 10 + S.near * 3; // looking down lowers the upper lid a little; interest opens it
+    const rest = 33 + U.eye.value.y * 10 + S.near * 4 + S.shock * 24; // looking down lowers the upper lid a little; interest opens it; a fright flings it wide
     lidUp.rotation.x = -lerp(rest, -15, S.lid) * DEG;
-    lidLow.rotation.x = -lerp(-55 + S.near * 5, -15, Math.min(1, S.lid * 1.05)) * DEG;
+    lidLow.rotation.x = -lerp(-44 + S.near * 4 - S.shock * 16, -15, Math.min(1, S.lid * 1.05)) * DEG;
     // lid edge planes, expressed in the eyeball's own space, for the shadow
     tmpQ.copy(look.quaternion).invert();
     EU.uLidUp.value.set(0, Math.cos(lidUp.rotation.x), Math.sin(lidUp.rotation.x)).applyQuaternion(lids.quaternion).applyQuaternion(tmpQ);
@@ -621,7 +665,7 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     // pupil: wider in the dark, wider for something interesting or close, a breath of its own;
     // it shuts down fast for light and opens again slowly, as real ones do
     S.flash *= Math.exp(-dt * 1.5);
-    const pupilTo = Math.max(0.2, S.pupilBase + (S.hi ? 0.08 : 0) + S.near * 0.07 + Math.sin(U.time.value * 1.9) * 0.012 + Math.sin(U.time.value * 0.63) * 0.012 + (S.blinkT >= 0 ? 0.05 : 0) - S.flash);
+    const pupilTo = Math.max(0.2, S.pupilBase + (S.hi ? 0.08 : 0) + S.near * 0.07 + Math.sin(U.time.value * 1.9) * 0.012 + Math.sin(U.time.value * 0.63) * 0.012 + (S.blinkT >= 0 ? 0.05 : 0) - S.flash - S.shock * 0.15); // startled: the pupil shrinks to a point
     EU.uPupil.value = lerp(EU.uPupil.value, pupilTo, 1 - Math.exp(-dt * (pupilTo < EU.uPupil.value ? 6.5 : 2.2)));
     // safety net: a non-finite value anywhere in the gaze would otherwise stick for good; heal it on the next frame and say so once
     if (!Number.isFinite(EU.uPupil.value) || !Number.isFinite(S.near) || !Number.isFinite(S.flash) || !Number.isFinite(G.fix.x + G.fix.y + G.fix.z)) {
@@ -633,7 +677,9 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     }
 
     U.amp.value = lerp(U.amp.value, 0.05 + n * 0.42, k);
-    U.spike.value = lerp(U.spike.value, Math.max(0, n - 0.45) * 1.5, k);
+    // the chrome bristles for a moment when the eye is startled
+    S.spikeBase = lerp(S.spikeBase, Math.max(0, n - 0.45) * 1.5, k);
+    U.spike.value = S.spikeBase + 0.5 * S.pop;
     blobMat.roughness = 0.05 + Math.max(0, n - 0.8) * 0.3;
 
     // the pilot's seat: smooth the chrome under him while he is out
@@ -652,7 +698,8 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     S.sat = port ? 0.21 : 0.28;
     const blobMax = Math.max(1.16, 1 + 0.88 * U.amp.value + 0.85 * U.spike.value);
     const orbitTo = blobMax + S.maxRad * S.sat + 0.1;
-    S.orbit = S.orbit ? lerp(S.orbit, orbitTo, 1 - Math.exp(-dt * 6)) : orbitTo;
+    // outward at once (the objects recoil with the bristling, and never get caught inside it), back in gently
+    S.orbit = !S.orbit || orbitTo > S.orbit ? orbitTo : lerp(S.orbit, orbitTo, 1 - Math.exp(-dt * 3));
     for (const key in rings) {
       const ring = rings[key];
       const ud = ring.userData;
@@ -735,7 +782,8 @@ export function createScene(canvas, works, { reducedMotion = false } = {}) {
     setPointer(x, y) { S.pointer.set(x, y); S.pointerAt = performance.now(); },
     highlight(id) { S.hi = id; },
     spin(dx) { S.spinVel += dx * 0.012; },
-    blink() { if (S.blinkT < 0) startBlink(); },
+    blink(quick = false) { if (S.blinkT < 0) { startBlink(); if (quick) S.blinkDur = 0.19; } },
+    surprise() { S.shock = 1; S.pop = 1; S.nextBlink = Math.max(S.nextBlink, 1.1); },
     addScroll(v) { S.scrollV = THREE.MathUtils.clamp(S.scrollV + v * 2.4, -0.7, 0.7); },
     holdLid(v) { S.lidHold = v; },
     setPilot(on) { S.pilotOn = on; },
