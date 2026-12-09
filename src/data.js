@@ -13,7 +13,7 @@ export const works = [
     num: ['5', 'グループ', '売る・記録する・回す・育てる・守る'],
     facts: [['相手', '会社（B to B）'], ['かたち', 'SaaS']],
     flow: ['録音', '議事録', '企画書'],
-    url: 'https://cockpit.square-one.co.jp/lp',
+    url: 'https://cockpit.square-one.co.jp/lp?utm_source=rickorphen&utm_medium=referral&utm_campaign=works-card&utm_content=cockpit',
     shot: 'cockpit',
   },
   {
@@ -52,7 +52,7 @@ export const works = [
     num: ['1', '本', '1 人に配るキー'],
     facts: [['相手', '会社（B to B）'], ['かたち', 'セキュリティ基盤'], ['関所', 'ポリシー・予算・承認・残高 の 4 つ']],
     flow: ['使う前に止める', 'ポリシーと承認に通す', 'すべてを記録する'],
-    url: 'https://www.keyless-ai.com/',
+    url: 'https://www.keyless-ai.com/?utm_source=rickorphen&utm_medium=referral&utm_campaign=works-card&utm_content=keyless',
     shot: 'keyless',
   },
   {
@@ -159,7 +159,7 @@ export const works = [
     num: ['60', '分', '初回の個別相談（0 円）'],
     facts: [['相手', '個人・法人'], ['かたち', 'メンバーシップ']],
     flow: ['自分の仕事を題材に', '対話と実践で学ぶ', 'つまずいたら人に相談'],
-    url: 'https://ai-jibungoto.com/',
+    url: 'https://ai-jibungoto.com/?utm_source=rickorphen&utm_medium=referral&utm_campaign=works-card&utm_content=jibungoto',
     shot: 'jibungoto',
   },
   {
@@ -172,7 +172,7 @@ export const works = [
     num: ['10', 'ステップ', 'Day 1 から始まる課程'],
     facts: [['相手', '個人・チーム（B to C）'], ['かたち', 'オンラインスクール'], ['合格', '70 点（成果物 50 点＋判断 50 点）']],
     flow: ['ふだんの AI をつなぐ', '本物の仕事を終わらせる', '最後の判断を鍛える'],
-    url: 'https://www.squareone-academy.com/',
+    url: 'https://www.squareone-academy.com/?utm_source=rickorphen&utm_medium=referral&utm_campaign=works-card&utm_content=academy',
     shot: 'academy',
   },
 ];

@@ -12,6 +12,28 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+// X のプロフィールなど印つきの入口から来た人は、その印（utm_content）を自社サービスへのリンクへ引き継ぐ。
+// 行き先の登録の記録で utm_source=rickorphen と入口（例：x-prof）の両方が読める（ROADMAP 80-3）。
+const inbound = (() => {
+  try {
+    const c = new URLSearchParams(location.search).get('utm_content');
+    if (c && /^[\w-]{1,40}$/.test(c)) {
+      sessionStorage.setItem('ro_utm_content', c);
+      return c;
+    }
+    return sessionStorage.getItem('ro_utm_content');
+  } catch {
+    return null;
+  }
+})();
+function outbound(url) {
+  if (!url || !inbound || !url.includes('utm_source=rickorphen')) return url;
+  const u = new URL(url);
+  u.searchParams.set('utm_content', inbound);
+  return u.toString();
+}
+$$('a[href*="utm_source=rickorphen"]').forEach((a) => { a.href = outbound(a.href); });
 if (/[?&]og\b/.test(location.search)) root.classList.add('og'); // tools/og.py photographs this for the share card
 
 /* ---------- sigils: one generated mark per work ---------- */
@@ -239,6 +261,7 @@ let current = 0;
 function fill(i) {
   current = (i + works.length) % works.length;
   const w = works[current];
+  const href = outbound(w.url);
   $('#sheet-group').textContent = `${groups[w.group].label} / ${groups[w.group].note}`;
   $('#sheet-name').textContent = w.name;
   $('#sheet-lead').textContent = w.lead;
@@ -249,11 +272,11 @@ function fill(i) {
   $('#sheet-facts').innerHTML = w.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const act = $('#sheet-actions');
   act.innerHTML = w.url
-    ? `<a class="btn" href="${w.url}" target="_blank" rel="noopener">${w.id === 'movie' ? '制作アーカイブを開く' : 'サイトを開く'}</a>`
+    ? `<a class="btn" href="${href}" target="_blank" rel="noopener">${w.id === 'movie' ? '制作アーカイブを開く' : 'サイトを開く'}</a>`
     : '';
   const vis = $('#sheet-visual');
   if (w.shot) {
-    vis.innerHTML = `<a class="shot" href="${w.url}" target="_blank" rel="noopener" aria-label="${w.name} の画面。サイトを開く">
+    vis.innerHTML = `<a class="shot" href="${href}" target="_blank" rel="noopener" aria-label="${w.name} の画面。サイトを開く">
       <img src="/shots/${w.shot}-ht.webp" alt="" />
       <img class="real" src="/shots/${w.shot}.webp" alt="${w.name} の画面" loading="lazy" />
     </a><p class="shot-note">${fine ? '網点にカーソルを乗せると、実際の画面になります。' : '画面を押すと、実際の画面になります。'}</p>`;
